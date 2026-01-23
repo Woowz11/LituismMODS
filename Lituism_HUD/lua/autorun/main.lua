@@ -6,7 +6,9 @@ if GOLU == nil then error("GOLU НЕТУ В СИСТЕМЕ((((((((") end
 
 -- Скрытие интерфейса
 hook.Add("HUDShouldDraw", "GOLU_HideHUD", function(N)
-	if N == "CHudHealth" and GOLU.Game.CCV_B("hud_custom_health") then return false end
+	if N == "CHudHealth"  and GOLU.Game.CCV_N("hud_health") > 0 then return false end
+	if N == "CHudBattery" and GOLU.Game.CCV_N("hud_armor" ) > 0 then return false end
+	if N == "CHudAmmo"    and GOLU.Game.CCV_N("hud_ammo"  ) > 0 then return false end
 end)
 
 
@@ -40,7 +42,7 @@ hook.Add("HUDPaint", "GOLU_HUD", function()
 
 	local W, H = ScrW(), ScrH()
 
-	if GOLU.Game.CCV_B("hud_custom_health") then
+	if GOLU.Game.CCV_N("hud_health") > 1 then
 		local eyePos = P:EyePos()
 		local eyeAng = P:EyeAngles()
 
