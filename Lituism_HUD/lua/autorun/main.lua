@@ -20,7 +20,7 @@ local models = {}
 for i = 1, 10 do
     local m = ClientsideModel("models/Gibs/HGIBS.mdl", RENDERGROUP_OPAQUE)
     m:SetNoDraw(true)
-	m:SetMaterial("models/wireframe")
+	--m:SetMaterial("models/wireframe")
     table.insert(models, m)
 end
 
