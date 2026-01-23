@@ -1,14 +1,7 @@
 if not CLIENT then return end
 
 local DefaultConfig = {
-    health_color_r = {255},
-    health_color_g = {0},
-    health_color_b = {0},
-    armor_color_r  = {0},
-    armor_color_g  = {0},
-    armor_color_b  = {255},
-    show_ammo      = {1},
-    show_armor     = {1}
+    hud_custom_health = {1}
 }
 
 GOLU.Game.CreateClientConVars(DefaultConfig)

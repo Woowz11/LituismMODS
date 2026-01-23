@@ -2,66 +2,49 @@ if not CLIENT then return end
 
 Logger.Info("НАЧАЛО РАЗРУШЕНИЯ HUD...")
 
+if GOLU == nil then error("GOLU НЕТУ В СИСТЕМЕ((((((((") end
+
 -- Скрытие интерфейса
-local HideThatHUD = {
-	["CHudHealth"] = false
-}
-hook.Add("HUDShouldDraw", "GOLU_HideHUD", function(N) if HideThatHUD[N] ~= nil then return HideThatHUD[N] end end)
-
-
+hook.Add("HUDShouldDraw", "GOLU_HideHUD", function(N)
+	if N == "CHudHealth" and GOLU.Game.CCV_B("hud_custom_health") then return false end
+end)
 
 
 -- РИСОВАНИЕ
+
+local modelEnt = ClientsideModel("models/Gibs/HGIBS.mdl", RENDERGROUP_OPAQUE)
+modelEnt:SetNoDraw(true)
+
+local camAng = nil
+local camSpeed = 30
+
+local modelAng = nil 
+
 hook.Add("HUDPaint", "GOLU_HUD", function()
 	local P = LocalPlayer()
 	if not IsValid(P) then return end
-	
+
 	local W, H = ScrW(), ScrH()
+
+	local eyePos = P:EyePos()
+	local eyeAng = P:EyeAngles()
+
+	local camOffset = Vector(50, 40, 0)
+
+	local offsetForward = eyeAng:Forward() * camOffset.x
+	local offsetRight   = eyeAng:Right()   * camOffset.y
+	local offsetUp      = eyeAng:Up()      * camOffset.z
+	local modelPos = eyePos + offsetForward + offsetRight + offsetUp
+
+	local ta = eyeAng
+	ta:RotateAroundAxis(ta:Up(), 150)
 	
-	surface.SetDrawColor(50, 0, 0, 150)
-	surface.DrawRect(20, H - 120, 300, 100)
+	modelAng = LerpAngle(FrameTime() * camSpeed, modelAng or ta, ta)
 
-	-- Health
-	local hp = math.max(P:Health(), 0)
-	draw.SimpleText(
-		"HEALTH: "..hp,
-		"DermaLarge",
-		30, H - 110,
-		Color(255, 0, 0),
-		TEXT_ALIGN_LEFT
-	)
-
-	-- Armor
-	local armor = math.max(P:Armor(), 0)
-	draw.SimpleText(
-		"ARMOR: "..armor,
-		"DermaLarge",
-		30, H - 80,
-		Color(0, 0, 255),
-		TEXT_ALIGN_LEFT
-	)
-
-	-- Ammo
-	local wep = P:GetActiveWeapon()
-	if IsValid(wep) and wep:Clip1() >= 0 then
-		draw.SimpleText(
-			"AMMO: "..wep:Clip1().." / "..P:GetAmmoCount(wep:GetPrimaryAmmoType()),
-			"DermaLarge",
-			30, H - 50,
-			Color(255, 255, 0),
-			TEXT_ALIGN_LEFT
-		)
-	end
-
-	-- Литуимский glitch эффект: символ бесконечности
-	for i = 1, 3 do
-		draw.SimpleText(
-			"∞",
-			"Trebuchet24",
-			W / 2 + math.random(-5, 5),
-			H / 2 + math.random(-5, 5),
-			Color(255, 0, 0, 50),
-			TEXT_ALIGN_CENTER
-		)
-	end
+	cam.Start3D(eyePos, nil, 90, 0, 0, W, H, 1, 1000)
+		modelEnt:SetPos(modelPos)
+		modelEnt:SetAngles(modelAng)
+		modelEnt:SetModelScale(1, 0)
+		modelEnt:DrawModel()
+	cam.End3D()
 end)
