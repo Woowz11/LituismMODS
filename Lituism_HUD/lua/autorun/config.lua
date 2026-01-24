@@ -1,9 +1,9 @@
 if not CLIENT then return end
 
 local Config_Default = {
-    hud_health  = "2",
-	hud_armor   = "2",
-	hud_ammo    = "2",
+    hud_health  = 2,
+	hud_armor   = 2,
+	hud_ammo    = 2,
 	
 	hud_health_render = "[]",
 	hud_armor_render  = "[]",
@@ -12,22 +12,24 @@ local Config_Default = {
 GOLU.Game.CreateClientConVars(Config_Default)
 
 local Config_Vanilla = GOLU.Other.Merge(Config_Default, {
-	hud_health  = "0",
-	hud_armor   = "0",
-	hud_ammo    = "0",
+	hud_health  = 0,
+	hud_armor   = 0,
+	hud_ammo    = 0,
 	
 	hud_health_render = "[]",
 	hud_armor_render  = "[]",
 	hud_ammo_render   = "[]"
 })
-GOLU.Game.PresetAdd("hud", "Ванилла", Config_Vanilla)
 
 hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 	spawnmenu.AddToolMenuOption("Options", GOLU.Constant.OptionsLabel, "HUD", "HUD", "", "",
 	function(Panel)
 		Panel:ClearControls()
 
-		GOLU.UI.Config(Panel, "HUD", Config_Default)
+		Panel:AddItem(GOLU.UI.Config("hud", {
+			[""       ] = Config_Default,
+			["Ванилла"] = Config_Vanilla
+		}))
 		
 		local EditorFrame
 		

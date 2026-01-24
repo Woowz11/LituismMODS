@@ -20,6 +20,8 @@ GOLU = GOLU or {}
 GOLU.Constant = GOLU.Constant or {}
 GOLU.Constant.OptionsLabel = "L1TU1SM"
 GOLU.Constant.ConVarPrefix = "golu_"
+GOLU.Constant.ConfigPrefix = "[SYS] "
+GOLU.Constant.DefaultConfig = "Обычный"
 
 
 GOLU.Other = GOLU.Other or {}
@@ -66,18 +68,6 @@ GOLU.Game.CCV_S = function(Name) local FullName = GOLU.Constant.ConVarPrefix .. 
 GOLU.Game.CCV_N = function(Name) local FullName = GOLU.Constant.ConVarPrefix .. Name if(GOLU.Debug.Log.ConVarWarn and not GetConVar(FullName))then Logger.Error("Не найден ConVar (number) [\"" .. Name .. "\"]") end return GetConVarNumber(FullName) end
 -- Получает значение клиенского ConVar (boolean) (вызывать в CLIENT)
 GOLU.Game.CCV_B = function(Name) return GOLU.Game.CCV_N(Name) == 1 end
-GOLU.Game.ProcessPreset = function(Preset)
-	local Config__ = {}
-		
-	for K, V in pairs(Preset) do
-		Config__[GOLU.Constant.ConVarPrefix .. K] = tostring(V)
-	end
-	
-	return Config__
-end
-GOLU.Game.PresetAdd = function(Category, Name, Preset)
-	presets.Add("golu_" .. Category, Name, GOLU.Game.ProcessPreset(Preset))
-end
 
 GOLU.String = GOLU.String or {}
 -- Убирает ".00" в конце строки (для числовых строк)
@@ -86,6 +76,33 @@ GOLU.String.FixNumberString = function(S) if(S:match("^%-?%d+%.00$"))then return
 GOLU.String.ToJSON = function(Obj) return util.TableToJSON(Obj, false) end
 -- Конвертирует JSON в массив
 GOLU.String.FromJSON = function(JSON) return util.JSONToTable(JSON:gsub("'", '"')) end
+-- Переводит русский текст в русский английскими буквами
+GOLU.String.Transliterate_Map = {["а"]="a",["б"]="b",["в"]="v",["г"]="g",["д"]="d",["е"]="e",["ё"]="yo",["ж"]="zh",["з"]="z",["и"]="i",["й"]="y",["к"]="k",["л"]="l",["м"]="m",["н"]="n",["о"]="o",["п"]="p",["р"]="r",["с"]="s",["т"]="t",["у"]="u",["ф"]="f",["х"]="h",["ц"]="ts",["ч"]="ch",["ш"]="sh",["щ"]="sch",["ъ"]="",["ы"]="y",["ь"]="",["э"]="e",["ю"]="yu",["я"]="ya"}
+GOLU.String.Transliterate = function(S)
+	S = GOLU.String.Lower(S):gsub("[%z\1-\127\194-\244][\128-\191]*", function(C)
+		return GOLU.String.Transliterate_Map[C] or C
+	end)
+	return S:gsub("[^a-z0-9_%-]", "_")
+end
+-- Делает буквы lowercase (в том числе киррилицу)
+GOLU.String.Lower_Map = { ["А"]="а", ["Б"]="б", ["В"]="в", ["Г"]="г", ["Д"]="д", ["Е"]="е", ["Ё"]="ё", ["Ж"]="ж", ["З"]="з", ["И"]="и", ["Й"]="й", ["К"]="к", ["Л"]="л", ["М"]="м", ["Н"]="н", ["О"]="о", ["П"]="п", ["Р"]="р", ["С"]="с", ["Т"]="т", ["У"]="у", ["Ф"]="ф", ["Х"]="х", ["Ц"]="ц", ["Ч"]="ч", ["Ш"]="ш", ["Щ"]="щ", ["Ъ"]="ъ", ["Ы"]="ы", ["Ь"]="ь", ["Э"]="э", ["Ю"]="ю", ["Я"]="я" }
+GOLU.String.Lower = function(S)
+	S = string.lower(S):gsub("[%z\1-\127\194-\244][\128-\191]*", function(C)
+		return GOLU.String.Lower_Map[C] or C
+	end)
+
+	return S
+end
+-- Делает буквы uppercase (в том числе киррилицу)
+GOLU.String.Upper_Map = { ["а"]="А", ["б"]="Б", ["в"]="В", ["г"]="Г", ["д"]="Д", ["е"]="Е", ["ё"]="Ё", ["ж"]="Ж", ["з"]="З", ["и"]="И", ["й"]="Й", ["к"]="К", ["л"]="Л", ["м"]="М", ["н"]="Н", ["о"]="О", ["п"]="П", ["р"]="Р", ["с"]="С", ["т"]="Т", ["у"]="У", ["ф"]="Ф", ["х"]="Х", ["ц"]="Ц", ["ч"]="Ч", ["ш"]="Ш", ["щ"]="Щ", ["ъ"]="Ъ", ["ы"]="Ы", ["ь"]="Ь", ["э"]="Э", ["ю"]="Ю", ["я"]="Я" }
+GOLU.String.Upper = function(S)
+	S = string.upper(S):gsub("[%z\1-\127\194-\244][\128-\191]*", function(C)
+		return GOLU.String.Upper_Map[C] or C
+	end)
+
+	return S
+end
+
 
 GOLU.File = GOLU.File or {}
 -- Сохранение объекта
@@ -95,7 +112,7 @@ end
 -- Загрузка объекта + что возвращать если не найдено
 GOLU.File.Load = function(Name, Default)
 	if file.Exists("golu/" .. Name .. ".json", "DATA") then
-		return GOLU.String.FromJSON(file.Read("golu/" .. Name .. ".json", "DATA"))
+		return GOLU.String.FromJSON(file.Read("golu/" .. Name .. ".json", "DATA")) or Default
 	else
 		return Default
 	end
@@ -104,10 +121,98 @@ end
 
 GOLU.UI = GOLU.UI or {}
 -- Создание выбора настроек
-GOLU.UI.Config = function(Panel, Name, DefaultConfig)
-	local DefaultConfig__ = GOLU.Game.ProcessPreset(DefaultConfig)
+GOLU.UI.Config = function(Category, Configs)
+	local Panel = vgui.Create("DPanel")
+	Panel:SetTall(30)
 	
-	Panel:AddControl("ComboBox", { MenuButton = 1, Folder = "golu_" .. Name, Options = { [ "#preset.default" ] = DefaultConfig__ }, CVars = table.GetKeys( DefaultConfig__ ) })
+	local Folder = "config/" .. Category
+	local FullFolder = "golu/" .. Folder
+	file.CreateDir(FullFolder)
+	
+	local DefaultConfig = nil
+	for K, V in pairs(Configs) do
+		if(K == "")then DefaultConfig = V end
+	end
+	if not DefaultConfig then Logger.Error("Не найден дефолтный конфиг для [" .. Category .. "]!") end
+	
+	local Combo = vgui.Create("DComboBox", Panel)
+	Combo:SetTooltip("Создаёт конфиги по пути \"garrysmod/data/golu/" ..  Folder .. "\"")
+	Combo:Dock(FILL)
+
+	local LoadedConfigs = {} 
+
+	local RemoveButton = vgui.Create("DButton", Panel)
+	RemoveButton:Dock(RIGHT)
+	RemoveButton:SetWide(25)
+	RemoveButton:SetText("-")
+	RemoveButton:SetTooltip("Удалить выбранный конфиг")
+	RemoveButton.DoClick = function()
+		local Name = Combo:GetSelected()
+		if not Name or Name == "" then return end
+		if Name:sub(1, #GOLU.Constant.ConfigPrefix) == GOLU.Constant.ConfigPrefix then return end
+		Derma_Query("Вы действительно хотите удалить конфиг \"" .. Combo:GetSelected() .. "\"?","Предупреждение","Да",function()
+			local Path = FullFolder .. "/" .. LoadedConfigs[Name]["FileName"] .. ".json"
+			if file.Exists(Path, "DATA") then
+				file.Delete(Path, "DATA")
+				LoadedConfigs[Name] = nil
+				Combo:SetValue("")
+				Panel:Reload()
+			end
+		end, "Нет", function() end)
+	end
+	
+	local AddButton = vgui.Create("DButton", Panel)
+	AddButton:Dock(RIGHT)
+	AddButton:SetWide(25)
+	AddButton:SetText("+")
+	AddButton:SetTooltip("Создать новый конфиг")
+	AddButton.DoClick = function()
+		Derma_StringRequest("Новый конфиг", "Придумайте название конфигу (если совпадает, то перезапишет)", Combo:GetSelected(), function(S)
+			if S == "" or S:sub(1, #GOLU.Constant.ConfigPrefix) == GOLU.Constant.ConfigPrefix then return end
+			local Config = {
+				["Name"    ] = S,
+				["FileName"] = GOLU.String.Transliterate(S)
+			}
+			for K, V in pairs(DefaultConfig) do
+				Config[K] = GOLU.Game.CCV_S(K)
+			end
+			GOLU.File.Save(Folder .. "/" .. Config.FileName, Config)
+			
+			Config["Name"] = nil
+			LoadedConfigs[S] = Config
+			Panel:Reload()
+		end)
+	end
+	
+	LoadedConfigs[GOLU.Constant.ConfigPrefix .. GOLU.Constant.DefaultConfig] = DefaultConfig
+	
+	for K, V in ipairs(file.Find(FullFolder .. "/*.json", "DATA")) do
+		local FileName = string.StripExtension(V)
+		local Config = GOLU.File.Load(Folder .. "/" .. string.StripExtension(V))
+		local Name = Config["Name"]
+		Config["Name"] = nil
+		Config["FileName"] = FileName
+		LoadedConfigs[Name or ("ERROR " .. math.random())] = Config
+	end
+	
+	function Panel:Reload()
+		Combo:Clear()
+		for K, V in pairs(LoadedConfigs) do
+			Combo:AddChoice(K)
+		end
+	end
+	Panel:Reload()
+	
+	Combo.OnSelect = function(Self, Index, Text, Data)
+		if Text == "" then return end
+		
+		local Config = LoadedConfigs[Text]
+		for K, V in pairs(Config) do
+			if(K ~= "FileName")then GOLU.Game.CCV(K):SetString(V) end
+		end
+	end
+	
+	return Panel
 end
 -- Создаёт Enum для ConVar
 GOLU.UI.Enum = function(Info, Datas, Name)
