@@ -1,6 +1,7 @@
 local JoinArguments = function(...)
 	local Arguments = {...}
-	for i = 1, #Arguments do Arguments[i] = tostring(Arguments[i]) end
+	if #Arguments == 0 then return "NIL" end
+	for i = 1, #Arguments do Arguments[i] = Arguments[i] == nil and "NIL" or tostring(Arguments[i]) end
 	return table.concat(Arguments, ", ")
 end
 
@@ -24,6 +25,8 @@ GOLU.Constant.ConfigPrefix = "[SYS] "
 GOLU.Constant.DefaultConfig = "Обычный"
 
 
+GOLU.Addons = GOLU.Addons or {}
+
 GOLU.Other = GOLU.Other or {}
 -- Создаёт новый массив, беря за основу другой и добавляет в него данные
 GOLU.Other.Merge = function(Base, Override)
@@ -45,6 +48,13 @@ GOLU.Other.StringToColor = function(S)
 	end
 
 	return Color(bit.rshift(bit.band(Seed, 0xFF0000), 16), bit.rshift(bit.band(Seed, 0x00FF00), 8), bit.band(Seed, 0x0000FF), 255)
+end
+-- Создаёт функцию/формулу по строке, к примеру ("(V - 32) * 0.5", { "V" }), return [Скомпилировалась функция?, Функция, Ошибка]
+GOLU.Other.StringFormula = function(Name, Expression, ErrorValue, NeededType, AcceptValues)
+	local CreateCode = function(Expression__) return "return function(" .. table.concat(AcceptValues, ", ") .. ") return " .. Expression__ .. " end" end
+	local F = CompileString(CreateCode(Expression or ErrorValue), Name, false)
+	if type(F) == "string" then return { false, CompileString(CreateCode(ErrorValue), Name .. "_ErrorReturn", false)(), F } end
+	return { true, F() }
 end
 
 
@@ -169,18 +179,29 @@ GOLU.UI.Config = function(Category, Configs)
 	AddButton.DoClick = function()
 		Derma_StringRequest("Новый конфиг", "Придумайте название конфигу (если совпадает, то перезапишет)", Combo:GetSelected(), function(S)
 			if S == "" or S:sub(1, #GOLU.Constant.ConfigPrefix) == GOLU.Constant.ConfigPrefix then return end
-			local Config = {
-				["Name"    ] = S,
-				["FileName"] = GOLU.String.Transliterate(S)
-			}
-			for K, V in pairs(DefaultConfig) do
-				Config[K] = GOLU.Game.CCV_S(K)
-			end
-			GOLU.File.Save(Folder .. "/" .. Config.FileName, Config)
 			
-			Config["Name"] = nil
-			LoadedConfigs[S] = Config
-			Panel:Reload()
+			local Do = function()
+				local Config = {
+					["Name"    ] = S,
+					["FileName"] = GOLU.String.Transliterate(S)
+				}
+				for K, V in pairs(DefaultConfig) do
+					Config[K] = GOLU.Game.CCV_S(K)
+				end
+				GOLU.File.Save(Folder .. "/" .. Config.FileName, Config)
+				
+				Config["Name"] = nil
+				LoadedConfigs[S] = Config
+				Panel:Reload()
+				
+				Combo:SetValue(S)
+			end
+			
+			if(LoadedConfigs[S] ~= nil)then
+				Derma_Query("Вы действительно хотите заменить конфиг \"" .. S .. "\"?","Предупреждение","Да",Do,"Нет",function() end)
+			else
+				Do()
+			end
 		end)
 	end
 	
@@ -249,7 +270,7 @@ GOLU.UI.Enum = function(Info, Datas, Name)
 	
 	return Container
 end
--- Создаёт элемент с поддержкой иерархии элементов
+-- Создаёт элемент с поддержкой иерархии элементов (Не сохраняет "Ignore")
 GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 	local Hierarchy = vgui.Create("DPanel")
 	
@@ -391,7 +412,10 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 	local Update__ = false
 	function Hierarchy:UpdateConVar()
 		if Update__ then return end
-		GOLU.Game.CCV(ConVar):SetString(GOLU.String.ToJSON(Hierarchy.Elements))
+		local R = Hierarchy.Elements
+		for K, V in ipairs(R) do V["Ignore"] = nil end
+		
+		GOLU.Game.CCV(ConVar):SetString(GOLU.String.ToJSON(R))
 	end
 	
 	local TotalElements = 0
@@ -400,6 +424,8 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 		TotalElements = TotalElements + 1
 		table.insert(Hierarchy.Elements, Element)
 		Hierarchy:Refresh()
+		
+		Hierarchy:OpenEditor(#Hierarchy.Elements)
 	end
 	
 	function Hierarchy:RemoveElement(Index)
@@ -413,8 +439,7 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 	end
 	
 	function Hierarchy:OpenEditor(i)
-		local Element = Hierarchy.Elements[i]
-		Hierarchy.EditFunction(Element, i)
+		Hierarchy.EditFunction(self, i)
 	end
 	
 	function Hierarchy:SetNewData(JSON)
