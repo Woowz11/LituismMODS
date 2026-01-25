@@ -22,7 +22,7 @@ GOLU.Constant = GOLU.Constant or {}
 GOLU.Constant.OptionsLabel = "L1TU1SM"
 GOLU.Constant.ConVarPrefix = "golu_"
 GOLU.Constant.ConfigPrefix = "[SYS] "
-GOLU.Constant.DefaultConfig = "Обычный"
+GOLU.Constant.DefaultConfig = "!Обычный"
 
 
 GOLU.Addons = GOLU.Addons or {}
@@ -50,7 +50,7 @@ GOLU.Other.StringToColor = function(S)
 	return Color(bit.rshift(bit.band(Seed, 0xFF0000), 16), bit.rshift(bit.band(Seed, 0x00FF00), 8), bit.band(Seed, 0x0000FF), 255)
 end
 -- Создаёт функцию/формулу по строке, к примеру ("(V - 32) * 0.5", { "V" }), return [Скомпилировалась функция?, Функция, Ошибка]
-GOLU.Other.StringFormula = function(Name, Expression, ErrorValue, NeededType, AcceptValues)
+GOLU.Other.StringFormula = function(Name, Expression, ErrorValue, AcceptValues)
 	local CreateCode = function(Expression__) return "return function(" .. table.concat(AcceptValues, ", ") .. ") return " .. Expression__ .. " end" end
 	local F = CompileString(CreateCode(Expression or ErrorValue), Name, false)
 	if type(F) == "string" then return { false, CompileString(CreateCode(ErrorValue), Name .. "_ErrorReturn", false)(), F } end
@@ -112,6 +112,15 @@ GOLU.String.Upper = function(S)
 
 	return S
 end
+-- Заменяет в строке все Values на указанные значения ("String <Test>!!!", {["Test"] = "ABC"}) => "String ABC!!!"
+GOLU.String.Replacements = function(S, Values)
+	if S == nil then return nil end
+	return (string.gsub(S, "<(.-)>", function(K)
+		local V = Values[K]
+		if V ~= nil then return tostring(V) end
+		return "<" .. K .. ">"
+	end))
+end
 
 
 GOLU.File = GOLU.File or {}
@@ -139,10 +148,7 @@ GOLU.UI.Config = function(Category, Configs)
 	local FullFolder = "golu/" .. Folder
 	file.CreateDir(FullFolder)
 	
-	local DefaultConfig = nil
-	for K, V in pairs(Configs) do
-		if(K == "")then DefaultConfig = V end
-	end
+	local DefaultConfig = Configs[""]
 	if not DefaultConfig then Logger.Error("Не найден дефолтный конфиг для [" .. Category .. "]!") end
 	
 	local Combo = vgui.Create("DComboBox", Panel)
@@ -206,6 +212,10 @@ GOLU.UI.Config = function(Category, Configs)
 	end
 	
 	LoadedConfigs[GOLU.Constant.ConfigPrefix .. GOLU.Constant.DefaultConfig] = DefaultConfig
+	
+	for K, V in pairs(Configs) do
+		if(K ~= "")then LoadedConfigs[GOLU.Constant.ConfigPrefix .. K] = V end
+	end
 	
 	for K, V in ipairs(file.Find(FullFolder .. "/*.json", "DATA")) do
 		local FileName = string.StripExtension(V)
@@ -351,7 +361,6 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 			NameEntry:Dock(FILL)
 			NameEntry:DockMargin(20, 2, 5, 2)
 			NameEntry:SetFont("DermaDefaultBold")
-			NameEntry:SetUpdateOnType(true)
 			NameEntry.OnEnter = function(Self)
 				Element.Name = Self:GetText()
 				Hierarchy:UpdateConVar()
