@@ -5,9 +5,14 @@ GOLU.Addons.HUD.GlobalReplacements = GOLU.Addons.HUD.GlobalReplacements or {}
 GOLU.Addons.HUD.Health             = GOLU.Addons.HUD.Health             or {}
 GOLU.Addons.HUD.Armor              = GOLU.Addons.HUD.Armor              or {}
 GOLU.Addons.HUD.Ammo               = GOLU.Addons.HUD.Ammo               or {}
+GOLU.Addons.HUD.SecondAmmo         = GOLU.Addons.HUD.SecondAmmo         or {}
+GOLU.Addons.HUD.Crosshair          = GOLU.Addons.HUD.Crosshair          or {}
 
-local __CachedFonts = {}
-GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH)
+local __Cached = {
+	Font = {},
+	Material = {}
+}
+GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo)
 	local Type = V["Type"] or 0
 	V["Ignore"] = V["Ignore"] or {}
 	
@@ -21,7 +26,7 @@ GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH)
 	
 	local RunFunc = function(F, Def)
 		if F == nil then Logger.Error("Функция пустая в GOLU.Addons.HUD.ProcessSingleUI!") end
-		return F(CurTime(), SW, SH, X, Y, W, H, P, TS, CX, CY)
+		return F(CurTime(), SW, SH, X, Y, W, H, P, TS, CX, CY, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo)
 	end
 	
 	local A = RunFunc(V["Ignore"]["A"])
@@ -38,8 +43,10 @@ GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH)
 	CY = Y + H * 0.5
 	
 	local CreateFont = function(Font, Size, Blur)
+		Size = (math.floor(Size * 10) / 10)
+		Blur = (math.floor(Blur * 10) / 10)
 		local ID = "GOLU_" .. Font .. "_" .. Size .. "_" .. Blur
-		local R = __CachedFonts[ID]
+		local R = __Cached.Font[ID]
 		if R ~= nil then return R end
 		
 		R = {}
@@ -52,13 +59,25 @@ GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH)
 			blursize = math.Clamp(Blur, 0, 80)
 		});
 		
-		__CachedFonts[ID] = R
+		__Cached.Font[ID] = R
 		R["Name"] = ID
+		return R
+	end
+	
+	local CreateMaterial = function(Material__)
+		local R = __Cached.Material[Material__]
+		if R ~= nil then return R end
+		
+		R = Material(Material__)
+		
+		__Cached.Material[Material__] = R
 		return R
 	end
 	
 	local Switch = {
 		[0] = function()
+			local DC = DisableClipping(true)
+		
 			local M = Matrix()
 			local CenterRotation = {RunFunc(V["Ignore"]["CROX"]), RunFunc(V["Ignore"]["CROY"])}
 			M:Translate(Vector(CenterRotation[1], CenterRotation[2], 0))
@@ -68,11 +87,21 @@ GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH)
 			cam.PushModelMatrix(M)
 				local BackgroundColor = RunFunc(V["Ignore"]["BC"])
 				if BackgroundColor.a > 0 then
-					draw.RoundedBox(RunFunc(V["Ignore"]["RAD"]), X, Y, W, H, BackgroundColor)
+					local Material = RunFunc(V["Ignore"]["MAT"])
+					if Material == nil then
+						draw.RoundedBox(RunFunc(V["Ignore"]["RAD"]), X, Y, W, H, BackgroundColor)
+					else
+						surface.SetMaterial(CreateMaterial(Material))
+						surface.SetDrawColor(BackgroundColor)
+						surface.DrawTexturedRect(X, Y, W, H)
+					end
 				end
 				local Text = RunFunc(V["Ignore"]["T"])
 				if Text ~= "" then
-					draw.SimpleText(Text, CreateFont(RunFunc(V["Ignore"]["TF"]), TS, RunFunc(V["Ignore"]["TB"]))["Name"], X, Y, RunFunc(V["Ignore"]["TC"]), RunFunc(V["Ignore"]["TCEX"]), RunFunc(V["Ignore"]["TCEY"]))
+					local TextColor = RunFunc(V["Ignore"]["TC"])
+					if TextColor.a > 0 then
+						draw.SimpleText(Text, CreateFont(RunFunc(V["Ignore"]["TF"]), TS, RunFunc(V["Ignore"]["TB"]))["Name"], X, Y, TextColor, RunFunc(V["Ignore"]["TCEX"]), RunFunc(V["Ignore"]["TCEY"]))
+					end
 				end
 			cam.PopModelMatrix()
 		end,
@@ -90,48 +119,90 @@ GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH)
 	if A then Switch[Type]() end
 end
 
-GOLU.Addons.HUD.ProcessUI = function(Array, P, W, H)
+GOLU.Addons.HUD.ProcessUI = function(Array, P, W, H, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo)
+	local DC = DisableClipping(true)
 	for K, V in pairs(Array) do
-		GOLU.Addons.HUD.ProcessSingleUI(K, V, P, W, H)
+		GOLU.Addons.HUD.ProcessSingleUI(K, V, P, W, H, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo)
 	end
+	DisableClipping(DC)
 end
 
 local Config_Default = {
     hud_global_replacements = "[]",
 	
-	hud_health  = 2,
-	hud_armor   = 2,
-	hud_ammo    = 2,
+	hud_health     = 2,
+	hud_armor      = 2,
+	hud_ammo       = 2,
+	hud_secondammo = 2,
+	hud_crosshair  = 2,
 	
-	hud_health_render = "[]",
-	hud_armor_render  = "[]",
-	hud_ammo_render   = "[]"
+	hud_health_order     = 0,
+	hud_armor_order      = 0,
+	hud_ammo_order       = 0,
+	hud_secondammo_order = 0,
+	hud_crosshair_order  = 0,
+	
+	hud_health_show     = 4,
+	hud_armor_show      = 4,
+	hud_ammo_show       = 2,
+	hud_secondammo_show = 3,
+	hud_crosshair_show  = 5,
+	
+	hud_health_render     = "[]",
+	hud_armor_render      = "[]",
+	hud_ammo_render       = "[]",
+	hud_secondammo_render = "[]",
+	hud_crosshair_render  = "[]"
 }
 GOLU.Game.CreateClientConVars(Config_Default)
 
 local Config_Vanilla = GOLU.Other.Merge(Config_Default, {
 	hud_global_replacements = "[]",
 	
-	hud_health  = 0,
-	hud_armor   = 0,
-	hud_ammo    = 0,
+	hud_health     = 0,
+	hud_armor      = 0,
+	hud_ammo       = 0,
+	hud_secondammo = 0,
+	hud_crosshair  = 0,
 	
-	hud_health_render = "[]",
-	hud_armor_render  = "[]",
-	hud_ammo_render   = "[]"
+	hud_health_order     = 0,
+	hud_armor_order      = 0,
+	hud_ammo_order       = 0,
+	hud_secondammo_order = 0,
+	hud_crosshair_order  = 0,
+	
+	hud_health_show     = 4,
+	hud_armor_show      = 4,
+	hud_ammo_show       = 2,
+	hud_secondammo_show = 3,
+	hud_crosshair_show  = 5,
+	
+	hud_health_render     = "[]",
+	hud_armor_render      = "[]",
+	hud_ammo_render       = "[]",
+	hud_secondammo_render = "[]",
+	hud_crosshair_render  = "[]"
 })
 
 local __CurrentError = {
-	hud_health_render = "",
-	hud_armor_render  = "",
-	hud_ammo_render   = ""
+	hud_health_render     = "",
+	hud_armor_render      = "",
+	hud_ammo_render       = "",
+	hud_secondammo_render = "",
+	hud_crosshair_render  = ""
 }
 local UpdateHUDHierarchy = function(ConVar, New)
 	if New == nil then New = GOLU.Game.CCV_S(ConVar) end
 	
 	local T = GOLU.String.FromJSON(New) or {}
 	
-	local AcceptValues = { "T", "SW", "SH", "X", "Y", "W", "H", "P", "TS", "CX", "CY" }
+	local AcceptValues = {
+		"T", "SW", "SH", "X", "Y", "W", "H",
+		"P", "TS", "CX", "CY", "Hit", "Health",
+		"Armor", "Ammo", "AltAmmo", "TotalAmmo",
+		"TotalAltAmmo", "MaxAmmo", "MaxAltAmmo",
+		"SingleAmmo", "SingleAltAmmo"
+	}
 	
 	local G = {}
 	for K, V in pairs(GOLU.Addons.HUD.GlobalReplacements) do G[V.Name] = V.Value end
@@ -147,7 +218,6 @@ local UpdateHUDHierarchy = function(ConVar, New)
 			local F
 			
 			local Formula = function(Data, Default)
-				Logger.Info(GOLU.String.Replacements(V[Data], G))
 				F = GOLU.Other.StringFormula(Name .. Data, GOLU.String.Replacements(V[Data], G), Default, AcceptValues)
 				if(not F[1])then Error = F[3] end
 				V["Ignore"][Data] = F[2]
@@ -170,15 +240,18 @@ local UpdateHUDHierarchy = function(ConVar, New)
 			Formula("ROT" , "0")
 			Formula("CROX", "CX")
 			Formula("CROY", "CY")
+			Formula("MAT" , "nil")
 		end
 		
 		return {Array, Error}
 	end
 	
 	local Switch = {
-		["hud_health_render"] = function(V) local R = Process(V) GOLU.Addons.HUD.Health = R[1] __CurrentError.hud_health_render = R[2] end,
-		["hud_armor_render" ] = function(V) local R = Process(V) GOLU.Addons.HUD.Armor  = R[1] __CurrentError.hud_armor_render  = R[2] end,
-		["hud_ammo_render"  ] = function(V) local R = Process(V) GOLU.Addons.HUD.Ammo   = R[1] __CurrentError.hud_ammo_render   = R[2] end
+		["hud_health_render"    ] = function(V) local R = Process(V) GOLU.Addons.HUD.Health     = R[1] __CurrentError.hud_health_render     = R[2] end,
+		["hud_armor_render"     ] = function(V) local R = Process(V) GOLU.Addons.HUD.Armor      = R[1] __CurrentError.hud_armor_render      = R[2] end,
+		["hud_ammo_render"      ] = function(V) local R = Process(V) GOLU.Addons.HUD.Ammo       = R[1] __CurrentError.hud_ammo_render       = R[2] end,
+		["hud_secondammo_render"] = function(V) local R = Process(V) GOLU.Addons.HUD.SecondAmmo = R[1] __CurrentError.hud_secondammo_render = R[2] end,
+		["hud_crosshair_render" ] = function(V) local R = Process(V) GOLU.Addons.HUD.Crosshair  = R[1] __CurrentError.hud_crosshair_render  = R[2] end
 	}
 	
 	Switch[ConVar](T)
@@ -188,13 +261,13 @@ local UpdateGlobalReplacements = function(New)
 	
 	local T = GOLU.String.FromJSON(New) or {}
 	
-	Logger.Info(New)
-	
 	GOLU.Addons.HUD.GlobalReplacements = T
 	
-	UpdateHUDHierarchy("hud_health_render", nil)
-	UpdateHUDHierarchy("hud_armor_render" , nil)
-	UpdateHUDHierarchy("hud_ammo_render"  , nil)
+	UpdateHUDHierarchy("hud_health_render"    , nil)
+	UpdateHUDHierarchy("hud_armor_render"     , nil)
+	UpdateHUDHierarchy("hud_ammo_render"      , nil)
+	UpdateHUDHierarchy("hud_secondammo_render", nil)
+	UpdateHUDHierarchy("hud_crosshair_render" , nil)
 end
 UpdateGlobalReplacements(nil)
 
@@ -229,7 +302,7 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 				Upd()
 				
 				EditorFrame = vgui.Create("DFrame")
-				EditorFrame:SetSize(300, 60)
+				EditorFrame:SetSize(1000, 60)
 				EditorFrame:Center()
 				EditorFrame:SetTitle("Редактирование: \"" .. Element.Name .. "\"")
 				EditorFrame:MakePopup()
@@ -273,23 +346,24 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 				end
 				
 				if Element["Type"] == nil then Element["Type"] = 0 end
-				if Element["A"] == nil then Element["A"] = "true" end
-				if Element["X"] == nil then Element["X"] = "0" end
-				if Element["Y"] == nil then Element["Y"] = "0" end
-				if Element["W"] == nil then Element["W"] = "300" end
-				if Element["H"] == nil then Element["H"] = "300" end
-				if Element["RAD"] == nil then Element["RAD"] = "6" end
-				if Element["BC"] == nil then Element["BC"] = "Color(255, 255, 255, 255)" end
-				if Element["TC"] == nil then Element["TC"] = "Color(0, 0, 0, 255)" end
-				if Element["TS"] == nil then Element["TS"] = "12" end
-				if Element["TF"] == nil then Element["TF"] = "\"Arial\"" end
-				if Element["TB"] == nil then Element["TB"] = "0" end
+				if Element["A"   ] == nil then Element["A"   ] = "true" end
+				if Element["X"   ] == nil then Element["X"   ] = "0" end
+				if Element["Y"   ] == nil then Element["Y"   ] = "0" end
+				if Element["W"   ] == nil then Element["W"   ] = "300" end
+				if Element["H"   ] == nil then Element["H"   ] = "300" end
+				if Element["RAD" ] == nil then Element["RAD" ] = "6" end
+				if Element["BC"  ] == nil then Element["BC"  ] = "Color(255, 255, 255, 255)" end
+				if Element["TC"  ] == nil then Element["TC"  ] = "Color(0, 0, 0, 255)" end
+				if Element["TS"  ] == nil then Element["TS"  ] = "12" end
+				if Element["TF"  ] == nil then Element["TF"  ] = "\"Arial\"" end
+				if Element["TB"  ] == nil then Element["TB"  ] = "0" end
 				if Element["TCEX"] == nil then Element["TCEX"] = "TEXT_ALIGN_LEFT" end
 				if Element["TCEY"] == nil then Element["TCEY"] = "TEXT_ALIGN_TOP" end
-				if Element["T"] == nil then Element["T"] = "\"\"" end
-				if Element["ROT"] == nil then Element["ROT"] = "0" end
+				if Element["T"   ] == nil then Element["T"   ] = "\"\"" end
+				if Element["ROT" ] == nil then Element["ROT" ] = "0" end
 				if Element["CROX"] == nil then Element["CROX"] = "CX" end
 				if Element["CROY"] == nil then Element["CROY"] = "CY" end
+				if Element["MAT" ] == nil then Element["MAT" ] = "nil" end
 				
 				Upd()
 				
@@ -319,11 +393,19 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 					Info:Dock(TOP)
 					Info:SetText(
 [[T - Время
+P - Игрок
 SW - Ширина экрана, SH - Высота экрана
 X - Позиция элемента по X, Y - Позиция элемента по Y
 W - Ширина элемента, H - Высота элемента
 TS - Размер текста
-CX - Центр элемента по X, CY - Центр элемента по Y]]
+CX - Центр элемента по X, CY - Центр элемента по Y
+Hit - Результат Trace из глаз игрока
+Health - Здоровье (~ math.max(P:Health(), 0))
+Armor - Броня (~ P:Armor())
+Ammo - Патронов, AltAmmo - Алтернативных патронов
+TotalAmmo - Всего патронов, TotalAltAmmo - Всего альтернативных патронов
+MaxAmmo - Максимум патронов, MaxAltAmmo - Максимум альтернативных патронов
+SingleAmmo - Используются одиночные патроны?, SingleAltAmmo - Используются одиночные альтернативные патроны?]]
 )
 					Info:SetFont("DermaDefault")
 					Info:SizeToContents()
@@ -392,9 +474,9 @@ CX - Центр элемента по X, CY - Центр элемента по Y
 						TE1("TS"  , "Размер текста (максимум 250)")
 						TE2("TCEX", "Расположение текста по горизонтали", "TCEY", "Расположение текста по вертикали")
 						TE1("T"   , "Текст")
-						TE1("TF"  , "Шрифт текста (Использует шрифты на компьютере)")
 						TE2("CROX", "Центр вращения по X", "CROY", "Центр вращения по Y")
 						TE1("ROT" , "Вращение")
+						TE1("MAT" , "Материал (путь до материала в кавычках)")
 					elseif Type == 1 then
 						
 					else
@@ -422,16 +504,40 @@ CX - Центр элемента по X, CY - Центр элемента по Y
 			["3: Нету"     ] = "1"
 		}
 		
-		Panel:AddItem(GOLU.UI.Enum("Как рендерить \"Здоровье\"", Enum1, "hud_health"))
+		local Enum2 = {
+			["1: Всегда" ] = "0",
+			["2: Никогда"] = "1",
+			["3: Есть Clip1 в руках"] = "2",
+			["4: Есть Clip2 в руках"] = "3",
+			["5: Здоровье > 0"] = "4",
+			["6: Не в транспорте"] = "5"
+		}
+		
+		local RenderPack = function(Name, ConVar)
+			Panel:AddItem(GOLU.UI.Enum("Как рендерить \"" .. Name .. "\"", Enum1, "hud_" .. ConVar))
+		
+			Panel:AddItem(GOLU.UI.Enum("Условие \"" .. Name .. "\"", Enum2, "hud_" .. ConVar .. "_show"))
+			
+			local SL = vgui.Create("DNumSlider")
+			SL:SetText("Очередь рендера \"" .. Name .. "\"")
+			SL:SetMin(-100)
+			SL:SetMax(100)
+			SL:SetDecimals(0)
+			SL:SetValue(GOLU.Game.CCV_N("hud_" .. ConVar .. "_order"))
+			SL.Label:SetTextColor(Color(0, 0, 0, 255))
+			SL.OnValueChanged = function(Self, New)
+				GOLU.Game.CCV("hud_" .. ConVar .. "_order"):SetInt(New)
+			end
+			
+			Panel:AddItem(SL)
 
-		Panel:AddItem(Hierarchy("Рендер \"Здоровье\"", "hud_health_render"))
+			Panel:AddItem(Hierarchy("Рендер \"" .. Name .. "\"", "hud_" .. ConVar .. "_render"))
+		end
 		
-		Panel:AddItem(GOLU.UI.Enum("Как рендерить \"Броня\"", Enum1, "hud_armor" ))
-		
-		Panel:AddItem(Hierarchy("Рендер \"Броня\"", "hud_armor_render"))
-		
-		Panel:AddItem(GOLU.UI.Enum("Как рендерить \"Патроны\"", Enum1, "hud_ammo"  ))
-		
-		Panel:AddItem(Hierarchy("Рендер \"Патроны\"", "hud_ammo_render"))
+		RenderPack("Здоровье"              , "health"    )
+		RenderPack("Броня"                 , "armor"     )
+		RenderPack("Патроны"               , "ammo"      )
+		RenderPack("Альтернативные патроны", "secondammo")
+		RenderPack("Прицел"                , "crosshair" )
 	end)
 end)
