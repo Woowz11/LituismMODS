@@ -9,12 +9,18 @@ GOLU.Addons.HUD.SecondAmmo         = GOLU.Addons.HUD.SecondAmmo         or {}
 GOLU.Addons.HUD.Crosshair          = GOLU.Addons.HUD.Crosshair          or {}
 
 local __Cached = {
-	Font = {},
-	Material = {}
+	Font     = {},
+	Material = {},
+	Model    = {}
 }
-GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo, Weapon, LClickTimer, RClickTimer, ShakeX, ShakeY)
+GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH, Hit, Health,
+Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo,
+SingleAmmo, SingleAltAmmo, Weapon, LClickTimer, RClickTimer, ShakeX, ShakeY,
+CameraPosition, CameraRotation)
 	local Type = V["Type"] or 0
 	V["Ignore"] = V["Ignore"] or {}
+	
+	local Name = V["Name"]
 	
 	local X = 0
 	local Y = 0
@@ -23,10 +29,19 @@ GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH, Hit, Health, Armor, 
 	local TS = 12
 	local CX = 0
 	local CY = 0
+	local M = nil
+	local RenderBounds = nil
+	local FOV = 0
+	local AutoSize = 0
 	
 	local RunFunc = function(F, Def)
 		if F == nil then Logger.Error("Функция пустая в GOLU.Addons.HUD.ProcessSingleUI!") end
-		return F(CurTime(), SW, SH, X, Y, W, H, P, TS, CX, CY, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo, Weapon, LClickTimer, RClickTimer, ShakeX, ShakeY)
+		return F(CurTime(), SW, SH, X, Y, W, H, P,
+		TS, CX, CY, Hit, Health, Armor, Ammo, AltAmmo,
+		TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo,
+		SingleAmmo, SingleAltAmmo, Weapon, LClickTimer,
+		RClickTimer, ShakeX, ShakeY, M, RenderBounds, FOV,
+		AutoSize, CameraPosition, CameraRotation)
 	end
 	
 	local A = RunFunc(V["Ignore"]["A"])
@@ -74,17 +89,28 @@ GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH, Hit, Health, Armor, 
 		return R
 	end
 	
+	local CreateModel = function(Name, Model__)
+		local ID = Name .. "_" .. Model__
+		local R = __Cached.Model[ID]
+		if R ~= nil then return R end
+		
+		R = ClientsideModel(Model__, RENDERGROUP_OPAQUE)
+		if R == nil then R = ClientsideModel("models/error.mdl", RENDERGROUP_OPAQUE) end
+		R:SetNoDraw(true)
+		
+		__Cached.Model[ID] = R
+		return R
+	end
+	
 	local Switch = {
 		[0] = function()
-			local DC = DisableClipping(true)
-		
-			local M = Matrix()
+			local MA = Matrix()
 			local CenterRotation = {RunFunc(V["Ignore"]["CROX"]), RunFunc(V["Ignore"]["CROY"])}
-			M:Translate(Vector(CenterRotation[1], CenterRotation[2], 0))
-			M:Rotate(Angle(0, RunFunc(V["Ignore"]["ROT"]), 0))
-			M:Translate(Vector(-CenterRotation[1], -CenterRotation[2], 0))
+			MA:Translate(Vector(CenterRotation[1], CenterRotation[2], 0))
+			MA:Rotate(Angle(0, RunFunc(V["Ignore"]["ROT"]), 0))
+			MA:Translate(Vector(-CenterRotation[1], -CenterRotation[2], 0))
 			
-			cam.PushModelMatrix(M)
+			cam.PushModelMatrix(MA)
 				local BackgroundColor = RunFunc(V["Ignore"]["BC"])
 				if BackgroundColor.a > 0 then
 					local Material = RunFunc(V["Ignore"]["MAT"])
@@ -100,13 +126,102 @@ GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH, Hit, Health, Armor, 
 				if Text ~= "" then
 					local TextColor = RunFunc(V["Ignore"]["TC"])
 					if TextColor.a > 0 then
-						draw.SimpleText(Text, CreateFont(RunFunc(V["Ignore"]["TF"]), TS, RunFunc(V["Ignore"]["TB"]))["Name"], X, Y, TextColor, RunFunc(V["Ignore"]["TCEX"]), RunFunc(V["Ignore"]["TCEY"]))
+						local Outline = RunFunc(V["Ignore"]["TO"])
+						local DrawText = function(X__, Y__)
+							draw.SimpleText(Text, CreateFont(RunFunc(V["Ignore"]["TF"]), TS, RunFunc(V["Ignore"]["TB"]))["Name"], X + X__, Y + Y__, TextColor, RunFunc(V["Ignore"]["TCEX"]), RunFunc(V["Ignore"]["TCEY"]))
+						end
+						if Outline > 0 then
+							if Outline > 2 then
+								DrawText( Outline,  Outline)
+								DrawText( Outline, -Outline)
+								DrawText(-Outline,  Outline)
+								DrawText(-Outline, -Outline)
+								
+								DrawText( Outline,  0      )
+								DrawText(-Outline,  0      )
+								DrawText( 0      ,  Outline)
+								DrawText( 0      , -Outline)
+							else
+								DrawText( Outline,  Outline)
+								DrawText( Outline, -Outline)
+								DrawText(-Outline,  Outline)
+								DrawText(-Outline, -Outline)
+							end
+						else
+							DrawText(0, 0)
+						end
 					end
 				end
 			cam.PopModelMatrix()
 		end,
 		[1] = function()
-		
+			local Model = RunFunc(V["Ignore"]["MOD"])
+			if Model ~= nil then
+				FOV = RunFunc(V["Ignore"]["FOV"])
+				cam.Start3D(CameraPosition, nil, FOV, X, Y, W, H, 1, 1000)
+					M = (IsValid(Model) and Model.GetModel) and CreateModel(Name, Model:GetModel()) or (type(Model) == "string" and CreateModel(Name, Model) or nil)
+					
+					local ModelColor = RunFunc(V["Ignore"]["MC"])
+					if IsValid(M) and ModelColor.a > 0 then
+						local RB_Min, RB_Max = M:GetRenderBounds()
+						RenderBounds = RB_Max - RB_Min
+						AutoSize = math.max(RenderBounds.x, RenderBounds.y, RenderBounds.z) / math.tan(math.rad(FOV/2))
+						
+						local Material = RunFunc(V["Ignore"]["MMAT"])
+						if Material ~= nil then
+							M:SetMaterial(Material)
+						else
+							M:SetMaterial("")
+						end
+						
+						local Offset = CameraRotation:Forward() * RunFunc(V["Ignore"]["MPZ"]) +
+						               CameraRotation:Right  () * RunFunc(V["Ignore"]["MPX"]) +
+									   CameraRotation:Up     () * RunFunc(V["Ignore"]["MPY"])
+						
+						M:SetPos(CameraPosition + CameraRotation:Forward() * RunFunc(V["Ignore"]["D"]) + Offset)
+						
+						local ModelCenter = Vector(RunFunc(V["Ignore"]["MCEZ"]), RunFunc(V["Ignore"]["MCEX"]), RunFunc(V["Ignore"]["MCEY"]))
+						
+						local MA = Matrix()
+						MA:Translate(-ModelCenter)
+						MA:Rotate(Angle(RunFunc(V["Ignore"]["MRZ"]), RunFunc(V["Ignore"]["MRY"]), RunFunc(V["Ignore"]["MRX"])))
+						MA:Scale(Vector(RunFunc(V["Ignore"]["MSZ"]), RunFunc(V["Ignore"]["MSX"]), RunFunc(V["Ignore"]["MSY"])))
+						MA:Translate(ModelCenter)
+						M:EnableMatrix("RenderMultiply", MA)
+						
+							local LightColor = RunFunc(V["Ignore"]["L"])
+							local CustomLight = LightColor.r > 0 or LightColor.y > 0 or LightColor.b > 0
+						
+							if CustomLight then
+						
+								render.SuppressEngineLighting(true)
+							
+								local AmbientLightColor = RunFunc(V["Ignore"]["LA"])
+								render.ResetModelLighting(AmbientLightColor.r / 255, AmbientLightColor.g / 255, AmbientLightColor.b / 255)
+							
+								render.SetLocalModelLights({{
+									type  = MATERIAL_LIGHT_DIRECTIONAL,
+									color = Vector(LightColor.r / 255, LightColor.g / 255, LightColor.b / 255),
+									dir   = RunFunc(V["Ignore"]["LD"]),
+								}})
+							end
+							
+							render.SetColorModulation(ModelColor.r / 255, ModelColor.g / 255, ModelColor.b / 255)
+							render.SetBlend(ModelColor.a / 255)
+						
+							M:DrawModel()
+							
+							render.SetColorModulation(1, 1, 1)
+							render.SetBlend(1)
+							
+							if CustomLight then
+								render.SuppressEngineLighting(false)
+							end
+							
+						M:DisableMatrix("RenderMultiply")
+					end
+				cam.End3D()
+			end
 		end,
 		[2] = function()
 		
@@ -119,10 +234,16 @@ GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH, Hit, Health, Armor, 
 	if A then Switch[Type]() end
 end
 
-GOLU.Addons.HUD.ProcessUI = function(Array, P, W, H, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo, Weapon, LClickTimer, RClickTimer, ShakeX, ShakeY)
+GOLU.Addons.HUD.ProcessUI = function(Array, P, W, H, Hit, Health, Armor,
+Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo,
+SingleAltAmmo, Weapon, LClickTimer, RClickTimer, ShakeX, ShakeY,
+CameraPosition, CameraRotation)
 	local DC = DisableClipping(true)
 	for K, V in pairs(Array) do
-		GOLU.Addons.HUD.ProcessSingleUI(K, V, P, W, H, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo, Weapon, LClickTimer, RClickTimer, ShakeX, ShakeY)
+		GOLU.Addons.HUD.ProcessSingleUI(K, V, P, W, H, Hit, Health, Armor,
+		Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo,
+		SingleAltAmmo, Weapon, LClickTimer, RClickTimer, ShakeX, ShakeY,
+		CameraPosition, CameraRotation)
 	end
 	DisableClipping(DC)
 end
@@ -146,13 +267,13 @@ local Config_Default = {
 	hud_armor_show      = 4,
 	hud_ammo_show       = 2,
 	hud_secondammo_show = 3,
-	hud_crosshair_show  = 5,
+	hud_crosshair_show  = 2,
 	
-	hud_health_render     = "[]",
-	hud_armor_render      = "[]",
-	hud_ammo_render       = "[]",
-	hud_secondammo_render = "[]",
-	hud_crosshair_render  = "[]"
+	hud_health_render     = "[{\"TB\":\"2\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"♥: \\\" .. Health\",\"BC\":\"Color(255, 255, 255, 0)\",\"TCEY\":\"TEXT_ALIGN_BOTTOM\",\"MAT\":\"nil\",\"Name\":\"Text Shadow\",\"H\":\"300\",\"W\":\"300\",\"Type\":0,\"TCEX\":\"TEXT_ALIGN_LEFT\",\"A\":\"true\",\"RAD\":\"6\",\"TC\":\"Color(0, 0, 0, 255)\",\"X\":\"0\",\"TO\":\"1\",\"TF\":\"\\\"Arial\\\"\",\"Y\":\"SH\",\"ROT\":\"0\",\"TS\":\"60\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(255, 255, 255, 255)\",\"T\":\"\\\"♥: \\\" .. Health\",\"TF\":\"\\\"Arial\\\"\",\"CROY\":\"CY\",\"MAT\":\"nil\",\"Name\":\"Text\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"W\":\"300\",\"Type\":0,\"TCEY\":\"TEXT_ALIGN_BOTTOM\",\"A\":\"true\",\"TS\":\"60\",\"H\":\"300\",\"X\":\"0\",\"TO\":\"0\",\"BC\":\"Color(255, 255, 255, 0)\",\"Y\":\"SH\",\"ROT\":\"0\",\"RAD\":\"6\"}]",
+	hud_armor_render      = "[{\"TB\":\"2\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"⛨: \\\" .. Armor\",\"BC\":\"Color(255, 255, 255, 0)\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"MAT\":\"nil\",\"Name\":\"Text Shadow\",\"TCEY\":\"TEXT_ALIGN_BOTTOM\",\"W\":\"300\",\"Type\":0,\"H\":\"300\",\"A\":\"true\",\"RAD\":\"6\",\"TC\":\"Color(0, 0, 0, 255)\",\"X\":\"200\",\"TO\":\"1\",\"TF\":\"\\\"Arial\\\"\",\"Y\":\"SH\",\"ROT\":\"0\",\"TS\":\"60\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"⛨: \\\" .. Armor\",\"TF\":\"\\\"Arial\\\"\",\"TCEY\":\"TEXT_ALIGN_BOTTOM\",\"MAT\":\"nil\",\"TS\":\"60\",\"H\":\"300\",\"W\":\"300\",\"Type\":0,\"TCEX\":\"TEXT_ALIGN_LEFT\",\"Name\":\"Text\",\"RAD\":\"6\",\"TC\":\"Color(255, 255, 255, 255)\",\"X\":\"200\",\"TO\":\"0\",\"BC\":\"Color(255, 255, 255, 0)\",\"Y\":\"SH\",\"ROT\":\"0\",\"A\":\"true\"}]",
+	hud_ammo_render       = "[{\"TB\":\"2\",\"CROX\":\"CX\",\"TC\":\"Color(0, 0, 0, 255)\",\"T\":\"(SingleAmmo and TotalAmmo or (Ammo .. \\\"/\\\" .. MaxAmmo)) .. \\\" :✪\\\" .. ((SingleAmmo or TotalAmmo <= 0) and \\\"\\\" or \\\" [+\\\" .. TotalAmmo .. \\\"]\\\")\",\"BC\":\"Color(255, 255, 255, 0)\",\"CROY\":\"CY\",\"MAT\":\"nil\",\"TS\":\"60\",\"TCEX\":\"TEXT_ALIGN_RIGHT\",\"W\":\"300\",\"Type\":0,\"TCEY\":\"TEXT_ALIGN_BOTTOM\",\"Name\":\"Text Shadow\",\"RAD\":\"6\",\"H\":\"300\",\"X\":\"SW\",\"TO\":\"1\",\"TF\":\"\\\"Arial\\\"\",\"Y\":\"SH\",\"ROT\":\"0\",\"A\":\"true\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(255, 255, 255, 255)\",\"T\":\"(SingleAmmo and TotalAmmo or (Ammo .. \\\"/\\\" .. MaxAmmo)) .. \\\" :✪\\\" .. ((SingleAmmo or TotalAmmo <= 0) and \\\"\\\" or \\\" [+\\\" .. TotalAmmo .. \\\"]\\\")\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"nil\",\"CROY\":\"CY\",\"TS\":\"60\",\"W\":\"300\",\"Type\":0,\"H\":\"300\",\"A\":\"true\",\"RAD\":\"6\",\"Name\":\"Text\",\"X\":\"SW\",\"TCEY\":\"TEXT_ALIGN_BOTTOM\",\"BC\":\"Color(255, 255, 255, 0)\",\"Y\":\"SH\",\"ROT\":\"0\",\"TCEX\":\"TEXT_ALIGN_RIGHT\"}]",
+	hud_secondammo_render = "[{\"TB\":\"2\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"(SingleAltAmmo and TotalAltAmmo or (AltAmmo .. \\\"/\\\" .. MaxAltAmmo)) .. \\\" :★\\\" .. ((SingleAltAmmo or TotalAltAmmo <= 0) and \\\"\\\" or \\\" [+\\\" .. TotalAltAmmo .. \\\"]\\\")\",\"BC\":\"Color(255, 255, 255, 0)\",\"A\":\"true\",\"MAT\":\"nil\",\"RAD\":\"6\",\"TF\":\"\\\"Arial\\\"\",\"W\":\"300\",\"Type\":0,\"TCEX\":\"TEXT_ALIGN_RIGHT\",\"Name\":\"Text Shadow\",\"TS\":\"60\",\"H\":\"300\",\"X\":\"SW\",\"TO\":\"1\",\"TC\":\"Color(0, 0, 0, 255)\",\"Y\":\"SH-60\",\"ROT\":\"0\",\"TCEY\":\"TEXT_ALIGN_BOTTOM\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(255, 255, 255, 255)\",\"T\":\"(SingleAltAmmo and TotalAltAmmo or (AltAmmo .. \\\"/\\\" .. MaxAltAmmo)) .. \\\" :★\\\" .. ((SingleAltAmmo or TotalAltAmmo <= 0) and \\\"\\\" or \\\" [+\\\" .. TotalAltAmmo .. \\\"]\\\")\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"nil\",\"H\":\"300\",\"TCEX\":\"TEXT_ALIGN_RIGHT\",\"W\":\"300\",\"Type\":0,\"TCEY\":\"TEXT_ALIGN_BOTTOM\",\"A\":\"true\",\"TS\":\"60\",\"RAD\":\"6\",\"X\":\"SW\",\"CROY\":\"CY\",\"BC\":\"Color(255, 255, 255, 0)\",\"Y\":\"SH-60\",\"ROT\":\"0\",\"Name\":\"Text\"}]",
+	hud_crosshair_render  = "[{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(0, 0, 0, 255)\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"\\\"golu/hud/Crosshair2\\\"\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"A\":\"not SingleAmmo\",\"W\":\"25\",\"Type\":0,\"H\":\"25\",\"Name\":\"Crosshair\",\"RAD\":\"6\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"X\":\"SW/2-W/2\",\"CROY\":\"CY\",\"BC\":\"Color(255, 255, 255, math.Clamp(RClickTimer/100, 0, 1)*255)\",\"Y\":\"SH/2-H/2\",\"ROT\":\"T*10\",\"TS\":\"12\"}]"
 }
 GOLU.Game.CreateClientConVars(Config_Default)
 
@@ -209,7 +330,7 @@ local Config_Gears = GOLU.Other.Merge(Config_Default, {
 	hud_armor_render      = "[{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(0, 0, 0, 255)\",\"T\":\"\\\"\\\"\",\"BC\":\"Color(0, 0, 0, 255)\",\"MAT\":\"\\\"golu/hud/GradientCircle\\\"\",\"H\":\"400\",\"TS\":\"12\",\"W\":\"400\",\"Type\":0,\"TCEY\":\"TEXT_ALIGN_TOP\",\"A\":\"true\",\"RAD\":\"6\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"X\":\"200\",\"TF\":\"\\\"Arial\\\"\",\"CROY\":\"CY\",\"Y\":\"SH-H+170\",\"ROT\":\"0\",\"Name\":\"Shadow\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"BC\":\"Color(0, 0, 0, 150)\",\"MAT\":\"<Gear>\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"A\":\"true\",\"W\":\"300\",\"Type\":0,\"H\":\"300\",\"Name\":\"BackgroundGear\",\"RAD\":\"6\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"X\":\"255-10\",\"TF\":\"\\\"Arial\\\"\",\"TC\":\"Color(0, 0, 0, 255)\",\"Y\":\"SH-H+140\",\"ROT\":\"<Rotation>*-1\",\"TS\":\"12\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(0, 0, 0, 255)\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"<Gear>\",\"A\":\"true\",\"TS\":\"12\",\"W\":\"300\",\"Type\":0,\"H\":\"300\",\"Name\":\"BackgroundGear\",\"RAD\":\"6\",\"BC\":\"<Color>\",\"X\":\"255\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"CROY\":\"CY\",\"Y\":\"SH-H+140\",\"ROT\":\"<Rotation>*-1\",\"TCEX\":\"TEXT_ALIGN_LEFT\"},{\"TB\":\"5 + math.random() * 5\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"Armor\",\"BC\":\"Color(255, 255, 255, 0)\",\"MAT\":\"nil\",\"H\":\"1\",\"Name\":\"TextArmor\",\"W\":\"1\",\"Type\":0,\"TCEX\":\"TEXT_ALIGN_CENTER\",\"A\":\"true\",\"RAD\":\"6\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"X\":\"400+<ShakeX>\",\"TF\":\"<Font>\",\"TC\":\"Color(255, 0, 0,  (Armor/100)*255)\",\"Y\":\"SH-60+<ShakeY>\",\"ROT\":\"0\",\"TS\":\"120\"},{\"TB\":\"5 + math.random() * 5\",\"CROX\":\"CX\",\"TC\":\"Color(255, 250, 0,  (Armor/100)*255)\",\"T\":\"Armor\",\"BC\":\"Color(255, 255, 255, 0)\",\"MAT\":\"nil\",\"Name\":\"TextArmor\",\"RAD\":\"6\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"A\":\"true\",\"TS\":\"120\",\"TF\":\"<Font>\",\"X\":\"400+<ShakeX>\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"CROY\":\"CY\",\"Y\":\"SH-60+<ShakeY>\",\"ROT\":\"0\",\"TCEX\":\"TEXT_ALIGN_CENTER\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(255, 250, 0,  (Armor/100)*255)\",\"T\":\"Armor\",\"TF\":\"<Font>\",\"MAT\":\"nil\",\"A\":\"true\",\"RAD\":\"6\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"Name\":\"TextArmor\",\"TS\":\"120\",\"BC\":\"Color(255, 255, 255, 0)\",\"X\":\"400+<ShakeX>\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"CROY\":\"CY\",\"Y\":\"SH-60+<ShakeY>\",\"ROT\":\"0\",\"TCEX\":\"TEXT_ALIGN_CENTER\"}]",
 	hud_ammo_render       = "[{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(0, 0, 0, 255)\",\"T\":\"\\\"\\\"\",\"BC\":\"Color(0, 0, 0, 255)\",\"MAT\":\"\\\"golu/hud/GradientCircle\\\"\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"A\":\"true\",\"W\":\"500\",\"Type\":0,\"H\":\"500\",\"Name\":\"Shadow\",\"RAD\":\"6\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"X\":\"SW-350\",\"TF\":\"\\\"Arial\\\"\",\"CROY\":\"CY\",\"Y\":\"SH-H+150\",\"ROT\":\"0\",\"TS\":\"12\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"\\\"golu/hud/GradientCircle\\\"\",\"A\":\"true\",\"TS\":\"12\",\"W\":\"400\",\"Type\":0,\"TCEX\":\"TEXT_ALIGN_LEFT\",\"Name\":\"Shadow\",\"RAD\":\"6\",\"BC\":\"Color(0, 0, 0, 255)\",\"X\":\"SW-350\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"TC\":\"Color(0, 0, 0, 255)\",\"Y\":\"SH-H+100\",\"ROT\":\"0\",\"H\":\"400\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"<Gear>\",\"H\":\"400\",\"A\":\"true\",\"W\":\"400\",\"Type\":0,\"TCEY\":\"TEXT_ALIGN_TOP\",\"Name\":\"BackgroundGear\",\"RAD\":\"6\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"X\":\"SW-280\",\"TC\":\"Color(0, 0, 0, 255)\",\"BC\":\"Color(0, 0, 0, 150)\",\"Y\":\"SH-H+100\",\"ROT\":\"<Rotation>*-1\",\"TS\":\"12\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"BC\":\"<Color>\",\"MAT\":\"<Gear>\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"Name\":\"BackgroundGear\",\"W\":\"400\",\"Type\":0,\"H\":\"400\",\"A\":\"true\",\"TS\":\"12\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"X\":\"SW-300\",\"TC\":\"Color(0, 0, 0, 255)\",\"TF\":\"\\\"Arial\\\"\",\"Y\":\"SH-H+100\",\"ROT\":\"<Rotation>*-1\",\"RAD\":\"6\"},{\"TB\":\"5\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"+\\\" .. TotalAmmo\",\"TF\":\"<Font>\",\"MAT\":\"nil\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"A\":\"TotalAmmo > 0 and not SingleAmmo\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"Name\":\"TextTotalAmmo\",\"RAD\":\"6\",\"TCEX\":\"TEXT_ALIGN_RIGHT\",\"X\":\"SW-10+<ShakeX>\",\"BC\":\"Color(255, 255, 255, 0)\",\"TC\":\"Color(255, 255, 255, 255)\",\"Y\":\"SH-50+<ShakeY>\",\"ROT\":\"0\",\"TS\":\"60\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(255, 255, 255, 255)\",\"T\":\"\\\"+\\\" .. TotalAmmo\",\"BC\":\"Color(255, 255, 255, 0)\",\"MAT\":\"nil\",\"Name\":\"TextTotalAmmo\",\"RAD\":\"6\",\"W\":\"1\",\"Type\":0,\"TCEY\":\"TEXT_ALIGN_CENTER\",\"A\":\"TotalAmmo > 0 and not SingleAmmo\",\"TS\":\"60\",\"TF\":\"<Font>\",\"X\":\"SW-10+<ShakeX>\",\"TCEX\":\"TEXT_ALIGN_RIGHT\",\"CROY\":\"CY\",\"Y\":\"SH-50+<ShakeY>\",\"ROT\":\"0\",\"H\":\"1\"},{\"TB\":\"5\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"SingleAmmo and TotalAmmo or Ammo .. \\\"/\\\" .. MaxAmmo\",\"BC\":\"Color(255, 255, 255, 0)\",\"MAT\":\"nil\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"TS\":\"120\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"Name\":\"TextAmmo\",\"RAD\":\"6\",\"TCEX\":\"TEXT_ALIGN_RIGHT\",\"X\":\"SW-100+<ShakeX>\",\"TF\":\"<Font>\",\"TC\":\"<AmmoColor>\",\"Y\":\"SH-120+<ShakeY>\",\"ROT\":\"0\",\"A\":\"true\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"<AmmoColor>\",\"T\":\"SingleAmmo and TotalAmmo or Ammo .. \\\"/\\\" .. MaxAmmo\",\"TF\":\"<Font>\",\"MAT\":\"nil\",\"A\":\"true\",\"TS\":\"120\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"Name\":\"TextAmmo\",\"RAD\":\"6\",\"BC\":\"Color(255, 255, 255, 0)\",\"X\":\"SW-100+<ShakeX>\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"CROY\":\"CY\",\"Y\":\"SH-120+<ShakeY>\",\"ROT\":\"0\",\"TCEX\":\"TEXT_ALIGN_RIGHT\"}]",
 	hud_secondammo_render = "[{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(0, 0, 0, 255)\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"\\\"golu/hud/GradientCircle\\\"\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"A\":\"true\",\"W\":\"400\",\"Type\":0,\"H\":\"400\",\"Name\":\"Shadow\",\"RAD\":\"6\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"X\":\"SW-620\",\"BC\":\"Color(0, 0, 0, 255)\",\"CROY\":\"CY\",\"Y\":\"SH-H+170\",\"ROT\":\"0\",\"TS\":\"12\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"<Gear>\",\"H\":\"300\",\"RAD\":\"6\",\"W\":\"300\",\"Type\":0,\"TCEX\":\"TEXT_ALIGN_LEFT\",\"Name\":\"BackgroundGear\",\"TS\":\"12\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"X\":\"SW-555\",\"BC\":\"Color(0, 0, 0, 150)\",\"TC\":\"Color(0, 0, 0, 255)\",\"Y\":\"SH-H+140\",\"ROT\":\"<Rotation>\",\"A\":\"true\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(0, 0, 0, 255)\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"<Gear>\",\"Name\":\"BackgroundGear\",\"RAD\":\"6\",\"W\":\"300\",\"Type\":0,\"TCEY\":\"TEXT_ALIGN_TOP\",\"A\":\"true\",\"TS\":\"12\",\"BC\":\"<Color>\",\"X\":\"SW-565\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"CROY\":\"CY\",\"Y\":\"SH-H+140\",\"ROT\":\"<Rotation>\",\"H\":\"300\"},{\"TB\":\"5\",\"CROX\":\"CX\",\"TC\":\"Color(255, 250,255, 255)\",\"T\":\"\\\"+\\\" .. TotalAltAmmo\",\"BC\":\"Color(255, 255, 255, 0)\",\"MAT\":\"nil\",\"A\":\"TotalAltAmmo > 0 and not SingleAltAmmo\",\"RAD\":\"6\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"Name\":\"TextTotalAltAmmo\",\"TS\":\"60\",\"TF\":\"<Font>\",\"X\":\"SW-280+<ShakeX>\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"CROY\":\"CY\",\"Y\":\"SH-40+<ShakeY>\",\"ROT\":\"0\",\"TCEX\":\"TEXT_ALIGN_RIGHT\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"+\\\" .. TotalAltAmmo\",\"BC\":\"Color(255, 255, 255, 0)\",\"MAT\":\"nil\",\"H\":\"1\",\"A\":\"TotalAltAmmo > 0 and not SingleAltAmmo\",\"W\":\"1\",\"Type\":0,\"TCEX\":\"TEXT_ALIGN_RIGHT\",\"Name\":\"TextTotalAltAmmo\",\"RAD\":\"6\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"X\":\"SW-280+<ShakeX>\",\"TF\":\"<Font>\",\"TC\":\"Color(255, 250,255, 255)\",\"Y\":\"SH-40+<ShakeY>\",\"ROT\":\"0\",\"TS\":\"60\"},{\"TB\":\"5\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"SingleAltAmmo and TotalAltAmmo or AltAmmo .. \\\"/\\\" .. MaxAltAmmo\",\"BC\":\"Color(255, 255, 255, 0)\",\"MAT\":\"nil\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"Name\":\"TextAltAmmo\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"A\":\"true\",\"TS\":\"100\",\"TCEX\":\"TEXT_ALIGN_RIGHT\",\"X\":\"SW-385+<ShakeX>\",\"TF\":\"<Font>\",\"TC\":\"<AltAmmoColor>\",\"Y\":\"SH-60+<ShakeY>\",\"ROT\":\"0\",\"RAD\":\"6\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"<AltAmmoColor>\",\"T\":\"SingleAltAmmo and TotalAltAmmo or AltAmmo .. \\\"/\\\" .. MaxAltAmmo\",\"BC\":\"Color(255, 255, 255, 0)\",\"MAT\":\"nil\",\"TCEX\":\"TEXT_ALIGN_RIGHT\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"Name\":\"TextAltAmmo\",\"TS\":\"100\",\"A\":\"true\",\"X\":\"SW-385+<ShakeX>\",\"TF\":\"<Font>\",\"CROY\":\"CY\",\"Y\":\"SH-60+<ShakeY>\",\"ROT\":\"0\",\"RAD\":\"6\"}]",
-	hud_crosshair_render  = "[{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"\\\"golu/hud/Crosshair\\\"\",\"TC\":\"Color(0, 0, 0, 255)\",\"Name\":\"Crosshair\",\"W\":\"<CrosshairSize>\",\"Type\":0,\"TCEX\":\"TEXT_ALIGN_LEFT\",\"A\":\"not SingleAmmo and RClickTimer ~= 0\",\"TS\":\"12\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"X\":\"(SW/2-W/2)+<ShakeX>\",\"H\":\"<CrosshairSize>\",\"BC\":\"<CrosshairColor>\",\"Y\":\"(SH/2-H/2)+<ShakeY>\",\"ROT\":\"0\",\"RAD\":\"6\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"\\\"golu/hud/CircleDot\\\"\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"Name\":\"Circle\",\"W\":\"<CrosshairSize>+50\",\"Type\":0,\"H\":\"<CrosshairSize>+50\",\"A\":\"IsValid(Weapon) and (string.find(Weapon:GetClass(), \\\"shotgun\\\", 1, true) ~= nil or Weapon:GetPrimaryAmmoType() == game.GetAmmoID(\\\"Buckshot\\\")) and RClickTimer ~= 0\",\"RAD\":\"6\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"X\":\"(SW/2-W/2)+ShakeX*10\",\"BC\":\"<CrosshairColor>\",\"TC\":\"Color(0, 0, 0, 255)\",\"Y\":\"(SH/2-H/2)+ShakeY*10\",\"ROT\":\"T*20\",\"TS\":\"12\"}]"
+	hud_crosshair_render  = "[{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"\\\"golu/hud/Crosshair\\\"\",\"TC\":\"Color(0, 0, 0, 255)\",\"Name\":\"Crosshair\",\"W\":\"<CrosshairSize>\",\"Type\":0,\"TCEX\":\"TEXT_ALIGN_LEFT\",\"A\":\"not SingleAmmo and RClickTimer ~= 0\",\"TS\":\"12\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"X\":\"(SW/2-W/2)+<ShakeX>\",\"H\":\"<CrosshairSize>\",\"BC\":\"<CrosshairColor>\",\"Y\":\"(SH/2-H/2)+<ShakeY>\",\"ROT\":\"0\",\"RAD\":\"6\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"\\\"golu/hud/CircleDot\\\"\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"Name\":\"Circle\",\"W\":\"<CrosshairSize>+50\",\"Type\":0,\"H\":\"<CrosshairSize>+50\",\"A\":\"IsValid(Weapon) and (string.find(Weapon:GetClass(), \\\"shotgun\\\", 1, true) ~= nil or Weapon:GetPrimaryAmmoType() == game.GetAmmoID(\\\"Buckshot\\\")) and RClickTimer ~= 0\",\"RAD\":\"6\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"X\":\"(SW/2-W/2)+<ShakeX>\",\"BC\":\"<CrosshairColor>\",\"TC\":\"Color(0, 0, 0, 255)\",\"Y\":\"(SH/2-H/2)+<ShakeY>\",\"ROT\":\"T*20\",\"TS\":\"12\"}]"
 })
 
 local __CurrentError = {
@@ -231,7 +352,8 @@ local UpdateHUDHierarchy = function(ConVar, New)
 		"TotalAltAmmo", "MaxAmmo", "MaxAltAmmo",
 		"SingleAmmo", "SingleAltAmmo", "Weapon",
 		"LClickTimer", "RClickTimer", "ShakeX",
-		"ShakeY"
+		"ShakeY", "M", "RenderBounds", "FOV",
+		"AutoSize", "CameraPosition", "CameraRotation"
 	}
 	
 	local G = {}
@@ -266,11 +388,24 @@ local UpdateHUDHierarchy = function(ConVar, New)
 			Formula("TB"  , "0")
 			Formula("TCEX", "TEXT_ALIGN_LEFT")
 			Formula("TCEY", "TEXT_ALIGN_TOP")
+			Formula("TO"  , "0")
 			Formula("T"   , "\"Error\"")
 			Formula("ROT" , "0")
 			Formula("CROX", "CX")
 			Formula("CROY", "CY")
 			Formula("MAT" , "nil")
+			Formula("MOD" , "\"models/error.mdl\"")
+			Formula("D"   , "50")
+			Formula("FOV" , "90")
+			Formula("MPX" , "0") Formula("MPY" , "0") Formula("MPZ" , "0")
+			Formula("MSX" , "1") Formula("MSY" , "1") Formula("MSZ" , "1")
+			Formula("MRX" , "0") Formula("MRY" , "0") Formula("MRZ" , "0")
+			Formula("MCEX", "0") Formula("MCEY", "0") Formula("MCEZ", "0")
+			Formula("MMAT", "nil")
+			Formula("MC"  , "Color(255, 255, 255, 255)")
+			Formula("L"   , "Vector(0, 0, 0)")
+			Formula("LA"  , "Vector(0, 0, 0)")
+			Formula("LD"  , "CameraRotation:Forward()")
 		end
 		
 		return {Array, Error}
@@ -312,11 +447,17 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 			["Шестерёнки"] = Config_Gears
 		}))
 		
-		local EditorFrame
+		local EditorFrames = {}
 		
 		local GlobalReplacements = function(Name, ConVar)
+			EditorFrames[ConVar] = {}
+		
 			local H = GOLU.UI.Hierarchy(Name, ConVar, function(Self, i)
-				if IsValid(EditorFrame) then EditorFrame:MakePopup() EditorFrame:Center() return end
+				if IsValid(EditorFrames[ConVar][i]) then
+					EditorFrames[ConVar][i]:MakePopup()
+					EditorFrames[ConVar][i]:Center()
+					return
+				end
 				
 				local Element = Self.Elements[i]
 				
@@ -332,7 +473,9 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 				
 				Upd()
 				
-				EditorFrame = vgui.Create("DFrame")
+				local EditorFrame = vgui.Create("DFrame")
+				EditorFrames[ConVar][i] = EditorFrame
+				EditorFrame:SetSizable(true)
 				EditorFrame:SetSize(1000, 60)
 				EditorFrame:Center()
 				EditorFrame:SetTitle("Редактирование: \"" .. Element.Name .. "\"")
@@ -350,7 +493,7 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 					Upd()
 				end
 				
-				EditorFrame.OnClose = function() EditorFrame = nil end
+				EditorFrame.OnClose = function() EditorFrames[ConVar][i] = nil end
 			end)
 			
 			cvars.AddChangeCallback(GOLU.Constant.ConVarPrefix .. ConVar, function(Self, Old, New) 
@@ -365,9 +508,14 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 		Panel:AddItem(GlobalReplacements("Глобальная замена", "hud_global_replacements"))
 		
 		local Hierarchy = function(Name, ConVar)
+			EditorFrames[ConVar] = {}
 			local H = GOLU.UI.Hierarchy(Name, ConVar, function(Self, i)
-				if IsValid(EditorFrame) then EditorFrame:MakePopup() EditorFrame:Center() return end
-				
+				if IsValid(EditorFrames[ConVar][i]) then
+					EditorFrames[ConVar][i]:MakePopup()
+					EditorFrames[ConVar][i]:Center()
+					return
+				end
+			
 				local Element = Self.Elements[i]
 				
 				local Upd = function()
@@ -376,31 +524,56 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 					Self:UpdateConVar()
 				end
 				
-				if Element["Type"] == nil then Element["Type"] = 0 end
-				if Element["A"   ] == nil then Element["A"   ] = "true" end
-				if Element["X"   ] == nil then Element["X"   ] = "0" end
-				if Element["Y"   ] == nil then Element["Y"   ] = "0" end
-				if Element["W"   ] == nil then Element["W"   ] = "300" end
-				if Element["H"   ] == nil then Element["H"   ] = "300" end
-				if Element["RAD" ] == nil then Element["RAD" ] = "6" end
-				if Element["BC"  ] == nil then Element["BC"  ] = "Color(255, 255, 255, 255)" end
-				if Element["TC"  ] == nil then Element["TC"  ] = "Color(0, 0, 0, 255)" end
-				if Element["TS"  ] == nil then Element["TS"  ] = "12" end
-				if Element["TF"  ] == nil then Element["TF"  ] = "\"Arial\"" end
-				if Element["TB"  ] == nil then Element["TB"  ] = "0" end
-				if Element["TCEX"] == nil then Element["TCEX"] = "TEXT_ALIGN_LEFT" end
-				if Element["TCEY"] == nil then Element["TCEY"] = "TEXT_ALIGN_TOP" end
-				if Element["T"   ] == nil then Element["T"   ] = "\"\"" end
-				if Element["ROT" ] == nil then Element["ROT" ] = "0" end
-				if Element["CROX"] == nil then Element["CROX"] = "CX" end
-				if Element["CROY"] == nil then Element["CROY"] = "CY" end
-				if Element["MAT" ] == nil then Element["MAT" ] = "nil" end
+				local TryFind = function(N, D) if Element[N] == nil then Element[N] = D end end
+				
+				TryFind("Type", 0)
+				TryFind("A"   , "true")
+				TryFind("X"   , "0")
+				TryFind("Y"   , "0")
+				TryFind("W"   , "300")
+				TryFind("H"   , "300")
+				TryFind("RAD" , "6")
+				TryFind("BC"  , "Color(255, 255, 255, 255)")
+				TryFind("TC"  , "Color(0, 0, 0, 255)")
+				TryFind("TS"  , "12")
+				TryFind("TF"  , "\"Arial\"")
+				TryFind("TB"  , "0")
+				TryFind("TCEX", "TEXT_ALIGN_LEFT")
+				TryFind("TCEY", "TEXT_ALIGN_TOP")
+				TryFind("TO"  , "0")
+				TryFind("T"   , "\"\"")
+				TryFind("ROT" , "0")
+				TryFind("CROX", "CX")
+				TryFind("CROY", "CY")
+				TryFind("MAT" , "nil")
+				TryFind("MOD" , "\"models/Gibs/HGIBS.mdl\"")
+				TryFind("D"   , "50")
+				TryFind("FOV" , "90")
+				TryFind("MPX" , "0")
+				TryFind("MPY" , "0")
+				TryFind("MPZ" , "0")
+				TryFind("MSX" , "1")
+				TryFind("MSY" , "1")
+				TryFind("MSZ" , "1")
+				TryFind("MRX" , "CameraRotation.r")
+				TryFind("MRY" , "CameraRotation.y + 180")
+				TryFind("MRZ" , "-CameraRotation.p")
+				TryFind("MCEX", "0")
+				TryFind("MCEY", "0")
+				TryFind("MCEZ", "0")
+				TryFind("MMAT", "nil")
+				TryFind("MC"  , "Color(255, 255, 255, 255)")
+				TryFind("L"   , "Vector(0, 0, 0)")
+				TryFind("LA"  , "Vector(0, 0, 0)")
+				TryFind("LD"  , "CameraRotation:Forward()")
 				
 				Upd()
 				
-				EditorFrame = vgui.Create("DFrame")
-				local GW = 500
-				EditorFrame:SetSize(700, 700)
+				local EditorFrame = vgui.Create("DFrame")
+				EditorFrames[ConVar][i] = EditorFrame
+				EditorFrame:SetSizable(true)
+				local GW = 700
+				EditorFrame:SetSize(GW, 700)
 				EditorFrame:Center()
 				EditorFrame:SetTitle("Редактирование: \"" .. Element.Name .. "\"")
 				EditorFrame:MakePopup()
@@ -410,7 +583,8 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 				
 				TypeSelect:AddChoice("1: Панель"   , 0)
 				TypeSelect:AddChoice("2: Модель"   , 1)
-				TypeSelect:AddChoice("3: Остальное", 2)
+				TypeSelect:AddChoice("3: Кастомное", 2)
+				TypeSelect:AddChoice("4: Остальное", 3)
 				
 				TypeSelect:SetValue(TypeSelect:GetOptionTextByData(Element["Type"]))
 				
@@ -419,6 +593,8 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 				P.Paint = nil
 				local UpdUI = function()
 					P:Clear()
+					
+					local Type = Element["Type"]
 					
 					local Info = vgui.Create("DLabel", P)
 					Info:Dock(TOP)
@@ -440,7 +616,20 @@ SingleAmmo - Используются одиночные патроны?, Single
 Weapon - Оружие в руках (что-бы проверить есть ли оно IsValid(Weapon))
 LClickTimer - Сколько кадров прошло с последнего клика левой кнопки мыши
 RClickTimer - Сколько кадров прошло с последнего клика правой кнопки мыши
-ShakeX - Иллюзия тряски при движении по X, ShakeY - Иллюзия тряски при движении по Y]]
+ShakeX - Иллюзия тряски при движении по X, ShakeY - Иллюзия тряски при движении по Y
+M - Текущая модель в рендере
+RenderBounds - Визуальный размер модели (Vector)]]
+)
+					Info:SetFont("DermaDefault")
+					Info:SizeToContents()
+					
+					Info = vgui.Create("DLabel", P)
+					Info:Dock(TOP)
+					Info:SetText(
+[[
+FOV - Текущий FOV
+AutoSize - Авто-расчёт размера модели (~ math.max(RenderBounds.x, RenderBounds.y, RenderBounds.z) / math.tan(math.rad(FOV/2)))
+CameraPosition - Позиция камеры, CameraRotation - Поворот камеры]]
 )
 					Info:SetFont("DermaDefault")
 					Info:SizeToContents()
@@ -493,13 +682,64 @@ ShakeX - Иллюзия тряски при движении по X, ShakeY - И
 
 							Upd()
 						end
+						
+						Container.PerformLayout = function(Self, W, H)
+							T1:SetWide(math.floor(W / 2))
+						end
+					end
+					
+					local TE3 = function(Data1, Tooltip1, Data2, Tooltip2, Data3, Tooltip3)
+						local Container = vgui.Create("DPanel", P)
+						Container:Dock(TOP)
+						
+						local T1 = vgui.Create("DTextEntry", Container)
+						T1:Dock(LEFT)
+						T1:SetWide(GW / 3)
+						T1:SetUpdateOnType(true)
+						T1:SetText(Element[Data1])
+						T1:SetTooltip(Tooltip1)
+						
+						T1.OnValueChange = function(Self, New)
+							Element[Data1] = New
+							
+							Upd()
+						end
+						
+						local T2 = vgui.Create("DTextEntry", Container)
+						T2:Dock(LEFT)
+						T2:SetWide(GW / 3)
+						T2:SetUpdateOnType(true)
+						T2:SetText(Element[Data2])
+						T2:SetTooltip(Tooltip2)
+						
+						T2.OnValueChange = function(Self, New)
+							Element[Data2] = New
+
+							Upd()
+						end
+						
+						local T3 = vgui.Create("DTextEntry", Container)
+						T3:Dock(FILL)
+						T3:SetUpdateOnType(true)
+						T3:SetText(Element[Data3])
+						T3:SetTooltip(Tooltip3)
+						
+						T3.OnValueChange = function(Self, New)
+							Element[Data3] = New
+
+							Upd()
+						end
+						
+						Container.PerformLayout = function(Self, W, H)
+							T1:SetWide(math.floor(W / 3))
+							T2:SetWide(math.floor(W / 3))
+						end
 					end
 					
 					TE1("A", "Видимый?")
 					TE2("X", "Позиция по X", "Y", "Позиция по Y")
 					TE2("W", "Ширина", "H", "Высота")
 					
-					local Type = Element["Type"]
 					if Type == 0 then
 						TE1("RAD" , "Радиус скругления краёв")
 						TE1("BC"  , "Цвет заднего фона")
@@ -508,12 +748,24 @@ ShakeX - Иллюзия тряски при движении по X, ShakeY - И
 						TE1("TB"  , "Блюр текста (0-80)")
 						TE1("TS"  , "Размер текста (максимум 250)")
 						TE2("TCEX", "Расположение текста по горизонтали", "TCEY", "Расположение текста по вертикали")
+						TE1("TO"  , "Разбухание текста (в пикселях)")
 						TE1("T"   , "Текст")
 						TE2("CROX", "Центр вращения по X", "CROY", "Центр вращения по Y")
 						TE1("ROT" , "Вращение")
 						TE1("MAT" , "Материал (путь до материала в кавычках)")
 					elseif Type == 1 then
-						
+						TE1("MOD" , "Модель (путь до модели в кавычках)")
+						TE1("MC"  , "Цвет модели")
+						TE1("MMAT", "Материал (путь до материала в кавычках)")
+						TE1("D"   , "Дистанция от камеры")
+						TE1("FOV" , "FOV")
+						TE3("MPX" , "Позиция модели по X", "MPY", "Позиция модели по Y", "MPZ", "Позиция модели по Z")
+						TE3("MSX" , "Ширина модели", "MSY", "Высота модели", "MSZ", "Глубина модели")
+						TE3("MCEX", "Центр вращения модели по X", "MCEY", "Центр вращения модели по Y", "MCEZ", "Центр вращения модели по Z")
+						TE3("MRX" , "Поворот по X", "MRY", "Поворот по Y", "MRZ", "Поворот по Z")
+						TE1("L"   , "Цвет освещения модели (если R,G,B равны 0, то дефолтное освещение)")
+						TE1("LA"  , "Ambient освещение модели")
+						TE1("LD"  , "Направление освещения модели")
 					else
 						
 					end
@@ -523,7 +775,7 @@ ShakeX - Иллюзия тряски при движении по X, ShakeY - И
 				
 				UpdUI()
 				
-				EditorFrame.OnClose = function() EditorFrame = nil end
+				EditorFrame.OnClose = function() EditorFrames[ConVar][i] = nil end
 			end)
 			
 			cvars.AddChangeCallback(GOLU.Constant.ConVarPrefix .. ConVar, function(Self, Old, New) 
@@ -556,7 +808,7 @@ ShakeX - Иллюзия тряски при движении по X, ShakeY - И
 			local SL = vgui.Create("DNumSlider")
 			SL:SetText("Очередь рендера \"" .. Name .. "\"")
 			SL:SetMin(-100)
-			SL:SetMax(100)
+			SL:SetMax( 100)
 			SL:SetDecimals(0)
 			SL:SetValue(GOLU.Game.CCV_N("hud_" .. ConVar .. "_order"))
 			SL.Label:SetTextColor(Color(0, 0, 0, 255))

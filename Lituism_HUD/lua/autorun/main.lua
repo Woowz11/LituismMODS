@@ -86,6 +86,9 @@ hook.Add("HUDPaint", "GOLU_HUD", function()
 	
 	local Hit = P:GetEyeTrace(MASK_SHOT)
 
+	local CameraPosition = P:EyePos()
+	local CameraRotation = P:EyeAngles()
+
 	local Show = function(EnumShow)
 		if EnumShow == 0 then return true  end
 		if EnumShow == 1 then return false end
@@ -125,7 +128,11 @@ hook.Add("HUDPaint", "GOLU_HUD", function()
 
 	local Render = function(Array, ConVar, HUD)
 		if GOLU.Game.CCV_N(ConVar) > 1 and Array ~= nil and Show(GOLU.Game.CCV_N(ConVar .. "_show")) then
-			GOLU.Addons.HUD.ProcessUI(Array, P, W, H, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo, Weapon, __Data.LClickTimer, __Data.RClickTimer, __Data.ShakeX, __Data.ShakeY)
+			GOLU.Addons.HUD.ProcessUI(Array, P, W, H, Hit, Health,
+			Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo,
+			MaxAltAmmo, SingleAmmo, SingleAltAmmo, Weapon, __Data.LClickTimer,
+			__Data.RClickTimer, __Data.ShakeX, __Data.ShakeY, CameraPosition,
+			CameraRotation)
 		end
 	end
 	

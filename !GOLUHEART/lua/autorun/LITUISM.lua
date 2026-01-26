@@ -83,7 +83,7 @@ GOLU.String = GOLU.String or {}
 -- Убирает ".00" в конце строки (для числовых строк)
 GOLU.String.FixNumberString = function(S) if(S:match("^%-?%d+%.00$"))then return S:gsub("%.00$", "") end return S end
 -- Конвертирует массив в JSON
-GOLU.String.ToJSON = function(Obj) return util.TableToJSON(Obj, false) end
+GOLU.String.ToJSON = function(Obj, Fancy) return util.TableToJSON(Obj, Fancy or false) end
 -- Конвертирует JSON в массив
 GOLU.String.FromJSON = function(JSON) return util.JSONToTable(JSON:gsub("'", '"')) end
 -- Переводит русский текст в русский английскими буквами
@@ -126,7 +126,7 @@ end
 GOLU.File = GOLU.File or {}
 -- Сохранение объекта
 GOLU.File.Save = function(Name, Obj)
-	file.Write("golu/" .. Name .. ".json", GOLU.String.ToJSON(Obj))
+	file.Write("golu/" .. Name .. ".json", GOLU.String.ToJSON(Obj, true))
 end
 -- Загрузка объекта + что возвращать если не найдено
 GOLU.File.Load = function(Name, Default)
@@ -303,6 +303,11 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 	local Scroll = vgui.Create("DScrollPanel", Hierarchy)
 	Scroll:Dock(FILL)
 	Scroll:DockMargin(5, 25, 5, 5)
+	Scroll.OnMouseWheeled = function(Self, Delta)
+		if not Scroll.VBar.Enabled then return false end
+		Scroll.VBar:AddScroll(-Delta)
+		return true
+	end
 	
 	local ButtonPanel = vgui.Create("DPanel", Hierarchy)
 	ButtonPanel:SetTall(25)
@@ -319,24 +324,21 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 		draw.SimpleText(Self:GetText(), "DermaDefault", W / 2, H / 2, Self:IsHovered() and Color(0, 0, 0) or Color(255, 255, 255), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 	end
 
-	local AddButton = vgui.Create("DButton", ButtonPanel)
-	AddButton:SetText("+")
-	AddButton:Dock(LEFT)
-	AddButton:SetTall(50)
-	AddButton.PerformLayout = function(Self)
-		Self:SetWide(Self:GetParent():GetWide() - 50)
-	end
-	AddButton.Paint = function(Self, W, H) ButtonPaint__(Self, W, H, Color(50, 200, 50, 255)) end
-	AddButton.DoClick = function() Hierarchy:AddElement({}) end
-	AddButton:SetTooltip("Создаёт новый элемент в иерархии")
-
 	local RemoveAllButton = vgui.Create("DButton", ButtonPanel)
 	RemoveAllButton:SetText("All -")
-	RemoveAllButton:Dock(LEFT)
+	RemoveAllButton:Dock(RIGHT)
 	RemoveAllButton:SetWide(50)
 	RemoveAllButton.Paint = function(Self, W, H) ButtonPaint__(Self, W, H, Color(200, 50, 50, 255)) end
 	RemoveAllButton.DoClick = function() if(next(Hierarchy.Elements) == nil)then return end Derma_Query("Вы действительно хотите всё очистить?","Предупреждение","Да",function() Hierarchy:Clear() end, "Нет", function() end)end
 	RemoveAllButton:SetTooltip("Удаляет все элементы из иерархии")
+	
+	local AddButton = vgui.Create("DButton", ButtonPanel)
+	AddButton:SetText("+")
+	AddButton:Dock(FILL)
+	AddButton:SetTall(50)
+	AddButton.Paint = function(Self, W, H) ButtonPaint__(Self, W, H, Color(50, 200, 50, 255)) end
+	AddButton.DoClick = function() Hierarchy:AddElement({}) end
+	AddButton:SetTooltip("Создаёт новый элемент в иерархии")
 	
 	function Hierarchy:Refresh()
 		Scroll:Clear()
@@ -355,7 +357,7 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 			local NameEntry = vgui.Create("DTextEntry", Line)
 			NameEntry:SetText(Element.Name)
 			NameEntry:Dock(FILL)
-			NameEntry:DockMargin(20, 2, 5, 2)
+			NameEntry:DockMargin(25, 2, 5, 2)
 			NameEntry:SetFont("DermaDefaultBold")
 			NameEntry.OnEnter = function(Self)
 				Element.Name = Self:GetText()
@@ -381,7 +383,9 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 				Hierarchy:RemoveElement(i)
 			end)
 			CreateButton__("C", "Клонирует элемент", Color(50, 200, 50, 255), function()
-				Hierarchy:AddElement(table.Copy(Hierarchy.Elements[i]))
+				local Element = table.Copy(Hierarchy.Elements[i])
+				Element["Name"] = Element["Name"] .. " (Clone)"
+				Hierarchy:AddElementI(Element, i)
 			end)
 			CreateButton__("E", "Редактирует элемент", Color(230, 230, 50, 255), function()
 				Hierarchy:OpenEditor(i)
@@ -424,13 +428,17 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 	end
 	
 	local TotalElements = 0
-	function Hierarchy:AddElement(Element)
+	function Hierarchy:AddElementI(Element, i)
 		if(Element.Name == nil)then Element.Name = "Элемент #" .. TotalElements end
 		TotalElements = TotalElements + 1
-		table.insert(Hierarchy.Elements, Element)
+		table.insert(Hierarchy.Elements, i + 1, Element)
 		Hierarchy:Refresh()
 		
-		Hierarchy:OpenEditor(#Hierarchy.Elements)
+		Hierarchy:OpenEditor(i + 1)
+	end
+	
+	function Hierarchy:AddElement(Element)
+		Hierarchy:AddElementI(Element, #Hierarchy.Elements)
 	end
 	
 	function Hierarchy:RemoveElement(Index)
