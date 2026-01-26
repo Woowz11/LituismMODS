@@ -301,12 +301,8 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 	end
 	
 	local Scroll = vgui.Create("DScrollPanel", Hierarchy)
-	Scroll:SetPos(5, 25)
-	Scroll:SetTall(Hierarchy:GetTall() - 30)
-	
-	Scroll.PerformLayout = function(Self)
-		Self:SetWide(Self:GetParent():GetWide() - 5)
-	end
+	Scroll:Dock(FILL)
+	Scroll:DockMargin(5, 25, 5, 5)
 	
 	local ButtonPanel = vgui.Create("DPanel", Hierarchy)
 	ButtonPanel:SetTall(25)

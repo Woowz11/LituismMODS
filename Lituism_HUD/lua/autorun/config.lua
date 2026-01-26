@@ -12,7 +12,7 @@ local __Cached = {
 	Font = {},
 	Material = {}
 }
-GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo)
+GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo, Weapon, LClickTimer, RClickTimer, ShakeX, ShakeY)
 	local Type = V["Type"] or 0
 	V["Ignore"] = V["Ignore"] or {}
 	
@@ -26,7 +26,7 @@ GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH, Hit, Health, Armor, 
 	
 	local RunFunc = function(F, Def)
 		if F == nil then Logger.Error("Функция пустая в GOLU.Addons.HUD.ProcessSingleUI!") end
-		return F(CurTime(), SW, SH, X, Y, W, H, P, TS, CX, CY, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo)
+		return F(CurTime(), SW, SH, X, Y, W, H, P, TS, CX, CY, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo, Weapon, LClickTimer, RClickTimer, ShakeX, ShakeY)
 	end
 	
 	local A = RunFunc(V["Ignore"]["A"])
@@ -119,10 +119,10 @@ GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH, Hit, Health, Armor, 
 	if A then Switch[Type]() end
 end
 
-GOLU.Addons.HUD.ProcessUI = function(Array, P, W, H, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo)
+GOLU.Addons.HUD.ProcessUI = function(Array, P, W, H, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo, Weapon, LClickTimer, RClickTimer, ShakeX, ShakeY)
 	local DC = DisableClipping(true)
 	for K, V in pairs(Array) do
-		GOLU.Addons.HUD.ProcessSingleUI(K, V, P, W, H, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo)
+		GOLU.Addons.HUD.ProcessSingleUI(K, V, P, W, H, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo, Weapon, LClickTimer, RClickTimer, ShakeX, ShakeY)
 	end
 	DisableClipping(DC)
 end
@@ -184,6 +184,34 @@ local Config_Vanilla = GOLU.Other.Merge(Config_Default, {
 	hud_crosshair_render  = "[]"
 })
 
+local Config_Gears = GOLU.Other.Merge(Config_Default, {
+	hud_global_replacements = "[{\"Name\":\"Font\",\"Value\":\"\\\"Georgia\\\"\"},{\"Name\":\"Gear\",\"Value\":\"\\\"golu/hud/Gear\\\"\"},{\"Name\":\"AmmoColor\",\"Value\":\"SingleAmmo and Color(255, 255, 255, 255) or Color(math.min(255, 510*(1 - Ammo/MaxAmmo)), math.min(255, 510*Ammo/MaxAmmo), 0, 255)\"},{\"Name\":\"AltAmmoColor\",\"Value\":\"SingleAltAmmo and Color(255, 255, 255, 255) or Color(math.min(255, 510*(1 - AltAmmo/MaxAltAmmo)), math.min(255, 510*AltAmmo/MaxAltAmmo), 0, 255)\"},{\"Name\":\"Color\",\"Value\":\"Color(255, math.random()*Armor, math.random()*Armor, 255)\"},{\"Name\":\"HealthColor\",\"Value\":\"Health <= 100 and Color(255, math.floor(Health * 255 / 100), math.floor(Health * 255 / 100), 255)     or Color(math.floor(255 - (Health - 100) * 255 / 100), 255, math.floor(255 - (Health - 100) * 255 / 100), 255)\"},{\"Name\":\"Rotation\",\"Value\":\"T*math.max(100/P:Health(),0)*10\"},{\"Name\":\"CrosshairSize\",\"Value\":\"(1 + (2 - 1) * math.exp(-LClickTimer / 5)) * 25\"},{\"Name\":\"CrosshairColor\",\"Value\":\"IsValid(Hit.Entity) and Hit.Entity:IsNPC() and Color(255, 0, 0, 255) or Color(128, 128, 128, 255)\"},{\"Name\":\"ShakeX\",\"Value\":\"ShakeX*10\"},{\"Name\":\"ShakeY\",\"Value\":\"ShakeY*10\"}]",
+	
+	hud_health     = 2,
+	hud_armor      = 2,
+	hud_ammo       = 2,
+	hud_secondammo = 2,
+	hud_crosshair  = 2,
+	
+	hud_health_order     = 0,
+	hud_armor_order      = -1,
+	hud_ammo_order       = 0,
+	hud_secondammo_order = -1,
+	hud_crosshair_order  = 0,
+	
+	hud_health_show     = 0,
+	hud_armor_show      = 4,
+	hud_ammo_show       = 2,
+	hud_secondammo_show = 3,
+	hud_crosshair_show  = 2,
+	
+	hud_health_render     = "[{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(0, 0, 0, 255)\",\"T\":\"\\\"\\\"\",\"BC\":\"Color(0, 0, 0, 255)\",\"MAT\":\"\\\"golu/hud/GradientCircle\\\"\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"A\":\"true\",\"W\":\"500\",\"Type\":0,\"TCEX\":\"TEXT_ALIGN_LEFT\",\"Name\":\"Shadow\",\"RAD\":\"6\",\"H\":\"500\",\"X\":\"-150\",\"TF\":\"\\\"Arial\\\"\",\"CROY\":\"CY\",\"Y\":\"SH-H+150\",\"ROT\":\"0\",\"TS\":\"12\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"\\\"golu/hud/GradientCircle\\\"\",\"A\":\"true\",\"TS\":\"12\",\"W\":\"400\",\"Type\":0,\"TCEY\":\"TEXT_ALIGN_TOP\",\"Name\":\"Shadow\",\"RAD\":\"6\",\"BC\":\"Color(0, 0, 0, 255)\",\"X\":\"-100\",\"H\":\"400\",\"TC\":\"Color(0, 0, 0, 255)\",\"Y\":\"SH-H+100\",\"ROT\":\"0\",\"TCEX\":\"TEXT_ALIGN_LEFT\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(0, 0, 0, 255)\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"<Gear>\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"RAD\":\"6\",\"W\":\"400\",\"Type\":0,\"TCEY\":\"TEXT_ALIGN_TOP\",\"Name\":\"BackgroundGear\",\"TS\":\"12\",\"A\":\"true\",\"X\":\"-120\",\"CROY\":\"CY\",\"BC\":\"Color(0, 0, 0, 150)\",\"Y\":\"SH-H+100\",\"ROT\":\"<Rotation>\",\"H\":\"400\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"BC\":\"<Color>\",\"MAT\":\"<Gear>\",\"TC\":\"Color(0, 0, 0, 255)\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"W\":\"400\",\"Type\":0,\"TCEY\":\"TEXT_ALIGN_TOP\",\"A\":\"true\",\"TS\":\"12\",\"RAD\":\"6\",\"X\":\"-100\",\"H\":\"400\",\"TF\":\"\\\"Arial\\\"\",\"Y\":\"SH-H+100\",\"ROT\":\"<Rotation>\",\"Name\":\"BackgroundGear\"},{\"TB\":\"5\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"Health\",\"TF\":\"<Font>\",\"MAT\":\"nil\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"A\":\"true\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"Name\":\"TextHealth\",\"TS\":\"120\",\"TCEX\":\"TEXT_ALIGN_CENTER\",\"X\":\"150+<ShakeX>\",\"BC\":\"Color(255, 255, 255, 0)\",\"TC\":\"<HealthColor>\",\"Y\":\"SH-100+<ShakeY>\",\"ROT\":\"0\",\"RAD\":\"6\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"<HealthColor>\",\"T\":\"Health\",\"TF\":\"<Font>\",\"MAT\":\"nil\",\"Name\":\"TextHealth\",\"RAD\":\"6\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"A\":\"true\",\"TS\":\"120\",\"BC\":\"Color(255, 255, 255, 0)\",\"X\":\"150+<ShakeX>\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"CROY\":\"CY\",\"Y\":\"SH-100+<ShakeY>\",\"ROT\":\"0\",\"TCEX\":\"TEXT_ALIGN_CENTER\"}]",
+	hud_armor_render      = "[{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(0, 0, 0, 255)\",\"T\":\"\\\"\\\"\",\"BC\":\"Color(0, 0, 0, 255)\",\"MAT\":\"\\\"golu/hud/GradientCircle\\\"\",\"H\":\"400\",\"TS\":\"12\",\"W\":\"400\",\"Type\":0,\"TCEY\":\"TEXT_ALIGN_TOP\",\"A\":\"true\",\"RAD\":\"6\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"X\":\"200\",\"TF\":\"\\\"Arial\\\"\",\"CROY\":\"CY\",\"Y\":\"SH-H+170\",\"ROT\":\"0\",\"Name\":\"Shadow\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"BC\":\"Color(0, 0, 0, 150)\",\"MAT\":\"<Gear>\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"A\":\"true\",\"W\":\"300\",\"Type\":0,\"H\":\"300\",\"Name\":\"BackgroundGear\",\"RAD\":\"6\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"X\":\"255-10\",\"TF\":\"\\\"Arial\\\"\",\"TC\":\"Color(0, 0, 0, 255)\",\"Y\":\"SH-H+140\",\"ROT\":\"<Rotation>*-1\",\"TS\":\"12\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(0, 0, 0, 255)\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"<Gear>\",\"A\":\"true\",\"TS\":\"12\",\"W\":\"300\",\"Type\":0,\"H\":\"300\",\"Name\":\"BackgroundGear\",\"RAD\":\"6\",\"BC\":\"<Color>\",\"X\":\"255\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"CROY\":\"CY\",\"Y\":\"SH-H+140\",\"ROT\":\"<Rotation>*-1\",\"TCEX\":\"TEXT_ALIGN_LEFT\"},{\"TB\":\"5 + math.random() * 5\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"Armor\",\"BC\":\"Color(255, 255, 255, 0)\",\"MAT\":\"nil\",\"H\":\"1\",\"Name\":\"TextArmor\",\"W\":\"1\",\"Type\":0,\"TCEX\":\"TEXT_ALIGN_CENTER\",\"A\":\"true\",\"RAD\":\"6\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"X\":\"400+<ShakeX>\",\"TF\":\"<Font>\",\"TC\":\"Color(255, 0, 0,  (Armor/100)*255)\",\"Y\":\"SH-60+<ShakeY>\",\"ROT\":\"0\",\"TS\":\"120\"},{\"TB\":\"5 + math.random() * 5\",\"CROX\":\"CX\",\"TC\":\"Color(255, 250, 0,  (Armor/100)*255)\",\"T\":\"Armor\",\"BC\":\"Color(255, 255, 255, 0)\",\"MAT\":\"nil\",\"Name\":\"TextArmor\",\"RAD\":\"6\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"A\":\"true\",\"TS\":\"120\",\"TF\":\"<Font>\",\"X\":\"400+<ShakeX>\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"CROY\":\"CY\",\"Y\":\"SH-60+<ShakeY>\",\"ROT\":\"0\",\"TCEX\":\"TEXT_ALIGN_CENTER\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(255, 250, 0,  (Armor/100)*255)\",\"T\":\"Armor\",\"TF\":\"<Font>\",\"MAT\":\"nil\",\"A\":\"true\",\"RAD\":\"6\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"Name\":\"TextArmor\",\"TS\":\"120\",\"BC\":\"Color(255, 255, 255, 0)\",\"X\":\"400+<ShakeX>\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"CROY\":\"CY\",\"Y\":\"SH-60+<ShakeY>\",\"ROT\":\"0\",\"TCEX\":\"TEXT_ALIGN_CENTER\"}]",
+	hud_ammo_render       = "[{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(0, 0, 0, 255)\",\"T\":\"\\\"\\\"\",\"BC\":\"Color(0, 0, 0, 255)\",\"MAT\":\"\\\"golu/hud/GradientCircle\\\"\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"A\":\"true\",\"W\":\"500\",\"Type\":0,\"H\":\"500\",\"Name\":\"Shadow\",\"RAD\":\"6\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"X\":\"SW-350\",\"TF\":\"\\\"Arial\\\"\",\"CROY\":\"CY\",\"Y\":\"SH-H+150\",\"ROT\":\"0\",\"TS\":\"12\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"\\\"golu/hud/GradientCircle\\\"\",\"A\":\"true\",\"TS\":\"12\",\"W\":\"400\",\"Type\":0,\"TCEX\":\"TEXT_ALIGN_LEFT\",\"Name\":\"Shadow\",\"RAD\":\"6\",\"BC\":\"Color(0, 0, 0, 255)\",\"X\":\"SW-350\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"TC\":\"Color(0, 0, 0, 255)\",\"Y\":\"SH-H+100\",\"ROT\":\"0\",\"H\":\"400\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"<Gear>\",\"H\":\"400\",\"A\":\"true\",\"W\":\"400\",\"Type\":0,\"TCEY\":\"TEXT_ALIGN_TOP\",\"Name\":\"BackgroundGear\",\"RAD\":\"6\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"X\":\"SW-280\",\"TC\":\"Color(0, 0, 0, 255)\",\"BC\":\"Color(0, 0, 0, 150)\",\"Y\":\"SH-H+100\",\"ROT\":\"<Rotation>*-1\",\"TS\":\"12\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"BC\":\"<Color>\",\"MAT\":\"<Gear>\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"Name\":\"BackgroundGear\",\"W\":\"400\",\"Type\":0,\"H\":\"400\",\"A\":\"true\",\"TS\":\"12\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"X\":\"SW-300\",\"TC\":\"Color(0, 0, 0, 255)\",\"TF\":\"\\\"Arial\\\"\",\"Y\":\"SH-H+100\",\"ROT\":\"<Rotation>*-1\",\"RAD\":\"6\"},{\"TB\":\"5\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"+\\\" .. TotalAmmo\",\"TF\":\"<Font>\",\"MAT\":\"nil\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"A\":\"TotalAmmo > 0 and not SingleAmmo\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"Name\":\"TextTotalAmmo\",\"RAD\":\"6\",\"TCEX\":\"TEXT_ALIGN_RIGHT\",\"X\":\"SW-10+<ShakeX>\",\"BC\":\"Color(255, 255, 255, 0)\",\"TC\":\"Color(255, 255, 255, 255)\",\"Y\":\"SH-50+<ShakeY>\",\"ROT\":\"0\",\"TS\":\"60\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(255, 255, 255, 255)\",\"T\":\"\\\"+\\\" .. TotalAmmo\",\"BC\":\"Color(255, 255, 255, 0)\",\"MAT\":\"nil\",\"Name\":\"TextTotalAmmo\",\"RAD\":\"6\",\"W\":\"1\",\"Type\":0,\"TCEY\":\"TEXT_ALIGN_CENTER\",\"A\":\"TotalAmmo > 0 and not SingleAmmo\",\"TS\":\"60\",\"TF\":\"<Font>\",\"X\":\"SW-10+<ShakeX>\",\"TCEX\":\"TEXT_ALIGN_RIGHT\",\"CROY\":\"CY\",\"Y\":\"SH-50+<ShakeY>\",\"ROT\":\"0\",\"H\":\"1\"},{\"TB\":\"5\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"SingleAmmo and TotalAmmo or Ammo .. \\\"/\\\" .. MaxAmmo\",\"BC\":\"Color(255, 255, 255, 0)\",\"MAT\":\"nil\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"TS\":\"120\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"Name\":\"TextAmmo\",\"RAD\":\"6\",\"TCEX\":\"TEXT_ALIGN_RIGHT\",\"X\":\"SW-100+<ShakeX>\",\"TF\":\"<Font>\",\"TC\":\"<AmmoColor>\",\"Y\":\"SH-120+<ShakeY>\",\"ROT\":\"0\",\"A\":\"true\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"<AmmoColor>\",\"T\":\"SingleAmmo and TotalAmmo or Ammo .. \\\"/\\\" .. MaxAmmo\",\"TF\":\"<Font>\",\"MAT\":\"nil\",\"A\":\"true\",\"TS\":\"120\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"Name\":\"TextAmmo\",\"RAD\":\"6\",\"BC\":\"Color(255, 255, 255, 0)\",\"X\":\"SW-100+<ShakeX>\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"CROY\":\"CY\",\"Y\":\"SH-120+<ShakeY>\",\"ROT\":\"0\",\"TCEX\":\"TEXT_ALIGN_RIGHT\"}]",
+	hud_secondammo_render = "[{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(0, 0, 0, 255)\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"\\\"golu/hud/GradientCircle\\\"\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"A\":\"true\",\"W\":\"400\",\"Type\":0,\"H\":\"400\",\"Name\":\"Shadow\",\"RAD\":\"6\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"X\":\"SW-620\",\"BC\":\"Color(0, 0, 0, 255)\",\"CROY\":\"CY\",\"Y\":\"SH-H+170\",\"ROT\":\"0\",\"TS\":\"12\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"<Gear>\",\"H\":\"300\",\"RAD\":\"6\",\"W\":\"300\",\"Type\":0,\"TCEX\":\"TEXT_ALIGN_LEFT\",\"Name\":\"BackgroundGear\",\"TS\":\"12\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"X\":\"SW-555\",\"BC\":\"Color(0, 0, 0, 150)\",\"TC\":\"Color(0, 0, 0, 255)\",\"Y\":\"SH-H+140\",\"ROT\":\"<Rotation>\",\"A\":\"true\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"Color(0, 0, 0, 255)\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"<Gear>\",\"Name\":\"BackgroundGear\",\"RAD\":\"6\",\"W\":\"300\",\"Type\":0,\"TCEY\":\"TEXT_ALIGN_TOP\",\"A\":\"true\",\"TS\":\"12\",\"BC\":\"<Color>\",\"X\":\"SW-565\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"CROY\":\"CY\",\"Y\":\"SH-H+140\",\"ROT\":\"<Rotation>\",\"H\":\"300\"},{\"TB\":\"5\",\"CROX\":\"CX\",\"TC\":\"Color(255, 250,255, 255)\",\"T\":\"\\\"+\\\" .. TotalAltAmmo\",\"BC\":\"Color(255, 255, 255, 0)\",\"MAT\":\"nil\",\"A\":\"TotalAltAmmo > 0 and not SingleAltAmmo\",\"RAD\":\"6\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"Name\":\"TextTotalAltAmmo\",\"TS\":\"60\",\"TF\":\"<Font>\",\"X\":\"SW-280+<ShakeX>\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"CROY\":\"CY\",\"Y\":\"SH-40+<ShakeY>\",\"ROT\":\"0\",\"TCEX\":\"TEXT_ALIGN_RIGHT\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"+\\\" .. TotalAltAmmo\",\"BC\":\"Color(255, 255, 255, 0)\",\"MAT\":\"nil\",\"H\":\"1\",\"A\":\"TotalAltAmmo > 0 and not SingleAltAmmo\",\"W\":\"1\",\"Type\":0,\"TCEX\":\"TEXT_ALIGN_RIGHT\",\"Name\":\"TextTotalAltAmmo\",\"RAD\":\"6\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"X\":\"SW-280+<ShakeX>\",\"TF\":\"<Font>\",\"TC\":\"Color(255, 250,255, 255)\",\"Y\":\"SH-40+<ShakeY>\",\"ROT\":\"0\",\"TS\":\"60\"},{\"TB\":\"5\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"SingleAltAmmo and TotalAltAmmo or AltAmmo .. \\\"/\\\" .. MaxAltAmmo\",\"BC\":\"Color(255, 255, 255, 0)\",\"MAT\":\"nil\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"Name\":\"TextAltAmmo\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"A\":\"true\",\"TS\":\"100\",\"TCEX\":\"TEXT_ALIGN_RIGHT\",\"X\":\"SW-385+<ShakeX>\",\"TF\":\"<Font>\",\"TC\":\"<AltAmmoColor>\",\"Y\":\"SH-60+<ShakeY>\",\"ROT\":\"0\",\"RAD\":\"6\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"TC\":\"<AltAmmoColor>\",\"T\":\"SingleAltAmmo and TotalAltAmmo or AltAmmo .. \\\"/\\\" .. MaxAltAmmo\",\"BC\":\"Color(255, 255, 255, 0)\",\"MAT\":\"nil\",\"TCEX\":\"TEXT_ALIGN_RIGHT\",\"TCEY\":\"TEXT_ALIGN_CENTER\",\"W\":\"1\",\"Type\":0,\"H\":\"1\",\"Name\":\"TextAltAmmo\",\"TS\":\"100\",\"A\":\"true\",\"X\":\"SW-385+<ShakeX>\",\"TF\":\"<Font>\",\"CROY\":\"CY\",\"Y\":\"SH-60+<ShakeY>\",\"ROT\":\"0\",\"RAD\":\"6\"}]",
+	hud_crosshair_render  = "[{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"\\\"golu/hud/Crosshair\\\"\",\"TC\":\"Color(0, 0, 0, 255)\",\"Name\":\"Crosshair\",\"W\":\"<CrosshairSize>\",\"Type\":0,\"TCEX\":\"TEXT_ALIGN_LEFT\",\"A\":\"not SingleAmmo and RClickTimer ~= 0\",\"TS\":\"12\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"X\":\"(SW/2-W/2)+<ShakeX>\",\"H\":\"<CrosshairSize>\",\"BC\":\"<CrosshairColor>\",\"Y\":\"(SH/2-H/2)+<ShakeY>\",\"ROT\":\"0\",\"RAD\":\"6\"},{\"TB\":\"0\",\"CROX\":\"CX\",\"CROY\":\"CY\",\"T\":\"\\\"\\\"\",\"TF\":\"\\\"Arial\\\"\",\"MAT\":\"\\\"golu/hud/CircleDot\\\"\",\"TCEY\":\"TEXT_ALIGN_TOP\",\"Name\":\"Circle\",\"W\":\"<CrosshairSize>+50\",\"Type\":0,\"H\":\"<CrosshairSize>+50\",\"A\":\"IsValid(Weapon) and (string.find(Weapon:GetClass(), \\\"shotgun\\\", 1, true) ~= nil or Weapon:GetPrimaryAmmoType() == game.GetAmmoID(\\\"Buckshot\\\")) and RClickTimer ~= 0\",\"RAD\":\"6\",\"TCEX\":\"TEXT_ALIGN_LEFT\",\"X\":\"(SW/2-W/2)+ShakeX*10\",\"BC\":\"<CrosshairColor>\",\"TC\":\"Color(0, 0, 0, 255)\",\"Y\":\"(SH/2-H/2)+ShakeY*10\",\"ROT\":\"T*20\",\"TS\":\"12\"}]"
+})
+
 local __CurrentError = {
 	hud_health_render     = "",
 	hud_armor_render      = "",
@@ -201,7 +229,9 @@ local UpdateHUDHierarchy = function(ConVar, New)
 		"P", "TS", "CX", "CY", "Hit", "Health",
 		"Armor", "Ammo", "AltAmmo", "TotalAmmo",
 		"TotalAltAmmo", "MaxAmmo", "MaxAltAmmo",
-		"SingleAmmo", "SingleAltAmmo"
+		"SingleAmmo", "SingleAltAmmo", "Weapon",
+		"LClickTimer", "RClickTimer", "ShakeX",
+		"ShakeY"
 	}
 	
 	local G = {}
@@ -277,8 +307,9 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 		Panel:ClearControls()
 
 		Panel:AddItem(GOLU.UI.Config("hud", {
-			[""       ] = Config_Default,
-			["Ванилла"] = Config_Vanilla
+			[""          ] = Config_Default,
+			["Ванилла"   ] = Config_Vanilla,
+			["Шестерёнки"] = Config_Gears
 		}))
 		
 		local EditorFrame
@@ -369,7 +400,7 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 				
 				EditorFrame = vgui.Create("DFrame")
 				local GW = 500
-				EditorFrame:SetSize(500, 1000)
+				EditorFrame:SetSize(700, 700)
 				EditorFrame:Center()
 				EditorFrame:SetTitle("Редактирование: \"" .. Element.Name .. "\"")
 				EditorFrame:MakePopup()
@@ -405,7 +436,11 @@ Armor - Броня (~ P:Armor())
 Ammo - Патронов, AltAmmo - Алтернативных патронов
 TotalAmmo - Всего патронов, TotalAltAmmo - Всего альтернативных патронов
 MaxAmmo - Максимум патронов, MaxAltAmmo - Максимум альтернативных патронов
-SingleAmmo - Используются одиночные патроны?, SingleAltAmmo - Используются одиночные альтернативные патроны?]]
+SingleAmmo - Используются одиночные патроны?, SingleAltAmmo - Используются одиночные альтернативные патроны?
+Weapon - Оружие в руках (что-бы проверить есть ли оно IsValid(Weapon))
+LClickTimer - Сколько кадров прошло с последнего клика левой кнопки мыши
+RClickTimer - Сколько кадров прошло с последнего клика правой кнопки мыши
+ShakeX - Иллюзия тряски при движении по X, ShakeY - Иллюзия тряски при движении по Y]]
 )
 					Info:SetFont("DermaDefault")
 					Info:SizeToContents()

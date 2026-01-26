@@ -15,6 +15,15 @@ end)
 
 
 -- РИСОВАНИЕ
+local __Data = {
+	LClickTimer = 0,
+	LClickTimer_Pressed = false,
+	RClickTimer = 0,
+	RClickTimer_Pressed = false,
+	ShakeX = 0,
+	ShakeY = 0
+}
+
 hook.Add("HUDPaint", "GOLU_HUD", function()
 	if GOLU.Addons.HUD == nil then return end
 
@@ -23,6 +32,9 @@ hook.Add("HUDPaint", "GOLU_HUD", function()
 	
 	local Health = math.max(P:Health(), 0)
 	local Armor  = P:Armor()
+	
+	__Data.LClickTimer = __Data.LClickTimer_Pressed and 0 or __Data.LClickTimer + 1
+	__Data.RClickTimer = __Data.RClickTimer_Pressed and 0 or __Data.RClickTimer + 1
 	
 	local Ammo         = 0
 	local AltAmmo      = 0
@@ -33,6 +45,23 @@ hook.Add("HUDPaint", "GOLU_HUD", function()
 	
 	local SingleAmmo = false
 	local SingleAltAmmo = false
+	
+	local Velocity = P:GetVelocity()
+
+	__Data.ShakeX = __Data.ShakeX or 0
+	__Data.ShakeY = __Data.ShakeY or 0
+
+	local LocalVelocity = P:WorldToLocal(P:GetPos() + Velocity) - P:WorldToLocal(P:GetPos())
+
+	__Data.ShakeX = __Data.ShakeX + ((LocalVelocity.y / 400) - __Data.ShakeX) * 0.1
+	__Data.ShakeY = __Data.ShakeY + ((LocalVelocity.x / 400) - __Data.ShakeY) * 0.1
+
+	local Length__ = math.sqrt(__Data.ShakeX^2 + __Data.ShakeY^2)
+	if Length__ > 1 then
+		local Scale = 1 / Length__
+		__Data.ShakeX = __Data.ShakeX * Scale
+		__Data.ShakeY = __Data.ShakeY * Scale
+	end
 	
 	local Weapon = P:GetActiveWeapon()
 
@@ -96,7 +125,7 @@ hook.Add("HUDPaint", "GOLU_HUD", function()
 
 	local Render = function(Array, ConVar, HUD)
 		if GOLU.Game.CCV_N(ConVar) > 1 and Array ~= nil and Show(GOLU.Game.CCV_N(ConVar .. "_show")) then
-			GOLU.Addons.HUD.ProcessUI(Array, P, W, H, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo)
+			GOLU.Addons.HUD.ProcessUI(Array, P, W, H, Hit, Health, Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo, SingleAltAmmo, Weapon, __Data.LClickTimer, __Data.RClickTimer, __Data.ShakeX, __Data.ShakeY)
 		end
 	end
 	
@@ -112,5 +141,23 @@ hook.Add("HUDPaint", "GOLU_HUD", function()
 	
 	for K, V in ipairs(Order) do
 		Render(V[1], V[2])
+	end
+end)
+
+hook.Add("KeyPress", "GOLU_Attack", function(Player, Key)
+	if Key == IN_ATTACK then
+		__Data.LClickTimer_Pressed = true
+	end
+	if Key == IN_ATTACK2 then
+		__Data.RClickTimer_Pressed = true
+	end
+end)
+
+hook.Add("KeyRelease", "GOLU_Attack", function(Player, Key)
+	if Key == IN_ATTACK then
+		__Data.LClickTimer_Pressed = false
+	end
+	if Key == IN_ATTACK2 then
+		__Data.RClickTimer_Pressed = false
 	end
 end)
