@@ -16,7 +16,8 @@ local __Cached = {
 GOLU.Addons.HUD.ProcessSingleUI = function(K, V, P, SW, SH, Hit, Health,
 Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo,
 SingleAmmo, SingleAltAmmo, Weapon, LClickTimer, RClickTimer, ShakeX, ShakeY,
-CameraPosition, CameraRotation)
+CameraPosition, CameraRotation, CameraRotationSlowSmooth, CameraRotationSmooth,
+CameraRotationFastSmooth, AmmoName, AltAmmoName, AmmoType, AltAmmoType)
 	local Type = V["Type"] or 0
 	V["Ignore"] = V["Ignore"] or {}
 	
@@ -42,7 +43,9 @@ CameraPosition, CameraRotation)
 		TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo,
 		SingleAmmo, SingleAltAmmo, Weapon, LClickTimer,
 		RClickTimer, ShakeX, ShakeY, M, RenderBounds, FOV,
-		AutoSize, CameraPosition, CameraRotation)
+		AutoSize, CameraPosition, CameraRotation, CameraRotationSlowSmooth,
+		CameraRotationSmooth, CameraRotationFastSmooth, AmmoName, AltAmmoName,
+		AmmoType, AltAmmoType)
 	end
 	
 	local A = RunFunc("A")
@@ -244,13 +247,17 @@ end
 GOLU.Addons.HUD.ProcessUI = function(Array, P, W, H, Hit, Health, Armor,
 Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo,
 SingleAltAmmo, Weapon, LClickTimer, RClickTimer, ShakeX, ShakeY,
-CameraPosition, CameraRotation)
+CameraPosition, CameraRotation, CameraRotationSlowSmooth,
+CameraRotationSmooth, CameraRotationFastSmooth, AmmoName, AltAmmoName,
+AmmoType, AltAmmoType)
 	local DC = DisableClipping(true)
 	for K, V in pairs(Array) do
 		GOLU.Addons.HUD.ProcessSingleUI(K, V, P, W, H, Hit, Health, Armor,
 		Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo, MaxAltAmmo, SingleAmmo,
 		SingleAltAmmo, Weapon, LClickTimer, RClickTimer, ShakeX, ShakeY,
-		CameraPosition, CameraRotation)
+		CameraPosition, CameraRotation, CameraRotationSlowSmooth,
+		CameraRotationSmooth, CameraRotationFastSmooth, AmmoName,
+		AltAmmoName, AmmoType, AltAmmoType)
 	end
 	DisableClipping(DC)
 end
@@ -360,7 +367,10 @@ local UpdateHUDHierarchy = function(ConVar, New)
 		"SingleAmmo", "SingleAltAmmo", "Weapon",
 		"LClickTimer", "RClickTimer", "ShakeX",
 		"ShakeY", "M", "RenderBounds", "FOV",
-		"AutoSize", "CameraPosition", "CameraRotation"
+		"AutoSize", "CameraPosition", "CameraRotation",
+		"CameraRotationSlowSmooth", "CameraRotationSmooth",
+		"CameraRotationFastSmooth", "AmmoName", "AltAmmoName",
+		"AmmoType", "AltAmmoType"
 	}
 	
 	local G = {}
@@ -580,7 +590,7 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 				EditorFrames[ConVar][i] = EditorFrame
 				EditorFrame:SetSizable(true)
 				local GW = 700
-				EditorFrame:SetSize(GW, 700)
+				EditorFrame:SetSize(GW, 800)
 				EditorFrame:Center()
 				EditorFrame:SetTitle("Редактирование: \"" .. Element.Name .. "\"")
 				EditorFrame:MakePopup()
@@ -636,7 +646,10 @@ RenderBounds - Визуальный размер модели (Vector)]]
 [[
 FOV - Текущий FOV
 AutoSize - Авто-расчёт размера модели (~ math.max(RenderBounds.x, RenderBounds.y, RenderBounds.z) / math.tan(math.rad(FOV/2)))
-CameraPosition - Позиция камеры, CameraRotation - Поворот камеры]]
+CameraPosition - Позиция камеры, CameraRotation - Поворот камеры,
+CameraRotationSlowSmooth - Медленный плавный поворот камеры, CameraRotationSmooth - Плавный поворот камеры, CameraRotationFastSmooth - Быстрый плавный поворот камеры
+AmmoName - Название патронов, AltAmmoName - Название альтернативных патронов
+AmmoType - Тип патронов, AltAmmoType - Тип альтернативных патронов (0: неизвестные, 1: дробь, 2: пистолет, 3: рокета, 4: винтовка, 5: магнум, 6: AR2)]]
 )
 					Info:SetFont("DermaDefault")
 					Info:SizeToContents()

@@ -56,7 +56,24 @@ GOLU.Other.StringFormula = function(Name, Expression, ErrorValue, AcceptValues)
 	if type(F) == "string" then return { false, CompileString(CreateCode(ErrorValue), Name .. "_ErrorReturn", false)(), F } end
 	return { true, F() }
 end
+-- Выбирает лучший цвет для текста, учитывая цвет фона
+GOLU.Other.BestTextColor = function(BackgroundColor)
+	local R = BackgroundColor.r / 255
+	local G = BackgroundColor.g / 255
+	local B = BackgroundColor.b / 255
 
+	R = (R <= 0.03928) and (R / 12.92) or ((R + 0.055) / 1.055) ^ 2.4
+	G = (G <= 0.03928) and (G / 12.92) or ((G + 0.055) / 1.055) ^ 2.4
+	B = (B <= 0.03928) and (B / 12.92) or ((B + 0.055) / 1.055) ^ 2.4
+
+	local Luminance = 0.2126 * R + 0.7152 * G + 0.0722 * B
+
+	if Luminance > 0.179 then
+		return Color(0, 0, 0, 255)
+	else
+		return Color(255, 255, 255, 255)
+	end
+end
 
 GOLU.Debug = GOLU.Debug or {}
 GOLU.Debug.Log = GOLU.Debug.Log or {}
@@ -115,11 +132,26 @@ end
 -- Заменяет в строке все Values на указанные значения ("String <Test>!!!", {["Test"] = "ABC"}) => "String ABC!!!"
 GOLU.String.Replacements = function(S, Values)
 	if S == nil then return nil end
-	return (string.gsub(S, "<(.-)>", function(K)
-		local V = Values[K]
-		if V ~= nil then return tostring(V) end
-		return "<" .. K .. ">"
-	end))
+	
+	local MaxDepth = 10
+	local R = S
+	
+	for _ = 1, MaxDepth do
+		local Changed = false
+		
+		R = string.gsub(R, "<(.-)>", function(K)
+			local V = Values[K]
+			if V ~= nil then
+				Changed = true
+				return tostring(V)
+			end
+			return "<" .. K .. ">"
+		end)
+		
+		if not Changed then break end
+	end
+	
+	return R
 end
 
 
@@ -135,6 +167,36 @@ GOLU.File.Load = function(Name, Default)
 	else
 		return Default
 	end
+end
+
+
+GOLU.Render = GOLU.Render or {}
+-- Рисует кнопку, с поддержкой цвета
+GOLU.Render.ColorButton = function(Self, W, H, Color)
+	if(!Self.m_bBackground) then return end
+
+	if(Self.Depressed || Self:IsSelected() || Self:GetToggle()) then
+		return SKIN.tex.Button_Down(0, 0, W, H, Color)
+	end
+
+	if(!Self:IsEnabled()) then
+		return SKIN.tex.Button_Dead(0, 0, W, Color)
+	end
+
+	if(Self.Hovered) then
+		return SKIN.tex.Button_Hovered(0, 0, W, H, Color)
+	end
+
+	SKIN.tex.Button(0, 0, W, H, Color)
+	
+	return false
+end
+-- Рисует скруглённую панель, с поддержкой Outline
+GOLU.Render.RoundedBoxOutline = function(Round, X, Y, W, H, Color__, Thickness, OutlineColor)
+	if Thickness == nil then Thickness = 1 end
+	if OutlineColor == nil then OutlineColor = Color(0, 0, 0, 220) end
+	draw.RoundedBox(Round, X, Y, W, H, OutlineColor)
+	draw.RoundedBox(Round, X + Thickness, Y + Thickness, W - Thickness * 2, H - Thickness * 2, Color__)
 end
 
 
@@ -290,9 +352,11 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 	
 	Hierarchy.Elements = {}
 	
+	local MainColor = Color(100, 100, 100, 255)
+	
 	Hierarchy:SetSize(200, 400)
 	Hierarchy.Paint = function(Self, W, H)
-		draw.RoundedBox(4, 0, 0, W, H, Color(50, 50, 50, 220))
+		GOLU.Render.RoundedBoxOutline(4, 0, 0, W, H, MainColor)
         draw.SimpleText(Name, "DermaDefaultBold", 5, 5, Color(255,255,255), 0, 0)
 		
 		if(next(Hierarchy.Elements) == nil)then
@@ -308,6 +372,11 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 		Scroll.VBar:AddScroll(-Delta)
 		return true
 	end
+	local ScrollPaint = Scroll.Paint
+	Scroll.Paint = function(Self, W, H)
+		GOLU.Render.RoundedBoxOutline(4, 0, 0, W, H, MainColor)
+		ScrollPaint(Self, W, H)
+	end
 	
 	local ButtonPanel = vgui.Create("DPanel", Hierarchy)
 	ButtonPanel:SetTall(25)
@@ -318,17 +387,12 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 		Self:SetWide(Self:GetParent():GetWide())
 	end
 
-	local ButtonPaint__ = function(Self, W, H, Color__)
-		draw.RoundedBox(4, 0, 0, W, H, Self:IsHovered() and Color(Color__.r + 50, Color__.g + 50, Color__.b + 50, Color__.a) or Color__) 
-
-		draw.SimpleText(Self:GetText(), "DermaDefault", W / 2, H / 2, Self:IsHovered() and Color(0, 0, 0) or Color(255, 255, 255), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-	end
-
 	local RemoveAllButton = vgui.Create("DButton", ButtonPanel)
 	RemoveAllButton:SetText("All -")
 	RemoveAllButton:Dock(RIGHT)
 	RemoveAllButton:SetWide(50)
-	RemoveAllButton.Paint = function(Self, W, H) ButtonPaint__(Self, W, H, Color(200, 50, 50, 255)) end
+	RemoveAllButton.Paint = function(Self, W, H) GOLU.Render.ColorButton(Self, W, H, Color(200, 50, 50, 255)) end
+	RemoveAllButton:SetTextColor(GOLU.Other.BestTextColor(Color(200, 50, 50, 255)))
 	RemoveAllButton.DoClick = function() if(next(Hierarchy.Elements) == nil)then return end Derma_Query("Вы действительно хотите всё очистить?","Предупреждение","Да",function() Hierarchy:Clear() end, "Нет", function() end)end
 	RemoveAllButton:SetTooltip("Удаляет все элементы из иерархии")
 	
@@ -336,7 +400,8 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 	AddButton:SetText("+")
 	AddButton:Dock(FILL)
 	AddButton:SetTall(50)
-	AddButton.Paint = function(Self, W, H) ButtonPaint__(Self, W, H, Color(50, 200, 50, 255)) end
+	AddButton.Paint = function(Self, W, H) GOLU.Render.ColorButton(Self, W, H, Color(50, 200, 50, 255)) end
+	AddButton:SetTextColor(GOLU.Other.BestTextColor(Color(50, 200, 50, 255)))
 	AddButton.DoClick = function() Hierarchy:AddElement({}) end
 	AddButton:SetTooltip("Создаёт новый элемент в иерархии")
 	
@@ -346,18 +411,21 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 			local Line = vgui.Create("DPanel", Scroll)
 			Line:SetSize(Scroll:GetWide(), 30)
 			Line:Dock(TOP)
-			Line:DockMargin(0, 0, 5, 5)
+			Line:DockMargin(1, 1, 1, 1)
+			Line:DockPadding(2, 2, 5, 2)
 			Line.Paint = function(Self, W, H)
 				local UniqueColor = GOLU.Other.StringToColor(Element.Name)
-				UniqueColor.a = 180
-				draw.RoundedBox(4, 0, 0, W, H, UniqueColor)
+				GOLU.Render.RoundedBoxOutline(0, 0, 0, W, H, UniqueColor)
                 draw.SimpleText(i .. ": ", "DermaDefault", 5, 5, Color(255,255,255))
+			end
+			Line.PerformLayout = function(Self)
+				Self:SetWide(Self:GetParent():GetWide())
 			end
 			
 			local NameEntry = vgui.Create("DTextEntry", Line)
 			NameEntry:SetText(Element.Name)
 			NameEntry:Dock(FILL)
-			NameEntry:DockMargin(25, 2, 5, 2)
+			NameEntry:DockMargin(25, 0, 5, 0)
 			NameEntry:SetFont("DermaDefaultBold")
 			NameEntry.OnEnter = function(Self)
 				Element.Name = Self:GetText()
@@ -369,14 +437,15 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 				local B = vgui.Create("DButton", Line)
 				B:SetText(Text)
 				B:SetSize(25, 25)
+				B:DockMargin(2, 0, 2, 0)
 				B:Dock(RIGHT)
-				B:DockMargin(2, 2, 2, 2)
 				B:SetPos(X, 2)
 				X = X + B:GetWide() + 5
 				B.DoClick = OnClick
 				B:SetTooltip(Tooltip)
+				B:SetTextColor(GOLU.Other.BestTextColor(Color__))
 				
-				B.Paint = function(Self, W, H) ButtonPaint__(Self, W, H, Color__) end
+				B.Paint = function(Self, W, H) GOLU.Render.ColorButton(Self, W, H, Color__) end
 			end
 			
 			CreateButton__("-", "Удаляет элемент", Color(200, 50, 50, 255), function()
@@ -433,8 +502,6 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 		TotalElements = TotalElements + 1
 		table.insert(Hierarchy.Elements, i + 1, Element)
 		Hierarchy:Refresh()
-		
-		Hierarchy:OpenEditor(i + 1)
 	end
 	
 	function Hierarchy:AddElement(Element)

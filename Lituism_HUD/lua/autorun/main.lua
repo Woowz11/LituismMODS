@@ -21,7 +21,10 @@ local __Data = {
 	RClickTimer = 0,
 	RClickTimer_Pressed = false,
 	ShakeX = 0,
-	ShakeY = 0
+	ShakeY = 0,
+	OldCameraRotation1 = nil,
+	OldCameraRotation2 = nil,
+	OldCameraRotation3 = nil
 }
 
 hook.Add("HUDPaint", "GOLU_HUD", function()
@@ -46,6 +49,12 @@ hook.Add("HUDPaint", "GOLU_HUD", function()
 	local SingleAmmo = false
 	local SingleAltAmmo = false
 	
+	local AmmoName = ""
+	local AltAmmoName = ""
+	
+	local AmmoType = 0
+	local AltAmmoType = 0
+	
 	local Velocity = P:GetVelocity()
 
 	__Data.ShakeX = __Data.ShakeX or 0
@@ -66,15 +75,38 @@ hook.Add("HUDPaint", "GOLU_HUD", function()
 	local Weapon = P:GetActiveWeapon()
 
 	if IsValid(Weapon) then
+		local DetectAmmoType = function(AName)
+			if AName == "" then return 0 end
+		
+			AName = AName:lower()
+			
+			if(string.find(AName, "shot"))then return 1 end
+			if(string.find(AName, "pistol") or string.find(AName, "9") or (string.find(AName, "smg") and not string.find(AName, "grenade")))then return 2 end
+			if(string.find(AName, "rocket") or string.find(AName, "rpg"))then return 3 end
+			if(string.find(AName, "rifle") or string.find(AName, "sniper") or string.find(AName, "12"))then return 4 end
+			if(string.find(AName, "magnum") or string.find(AName, "357"))then return 5 end
+			if(string.find(AName, "ar2") and not string.find(AName, "alt"))then return 6 end
+			
+			return 0
+		end
+	
 		if Weapon.Clip1 then
 			Ammo = Weapon:Clip1()
 			MaxAmmo = Weapon:GetMaxClip1()
 			TotalAmmo = P:GetAmmoCount(Weapon:GetPrimaryAmmoType())
+			
+			AmmoName = game.GetAmmoName(Weapon:GetPrimaryAmmoType()) or ""
+			
+			AmmoType = DetectAmmoType(AmmoName)
 		end
 		if Weapon.Clip2 then
 			AltAmmo = Weapon:Clip2()
 			MaxAltAmmo = Weapon:GetMaxClip2()
 			TotalAltAmmo = P:GetAmmoCount(Weapon:GetSecondaryAmmoType())
+			
+			AltAmmoName = game.GetAmmoName(Weapon:GetSecondaryAmmoType()) or ""
+			
+			AltAmmoType = DetectAmmoType(AltAmmoName)
 		end
 		
 		local Class = Weapon:GetClass()
@@ -87,8 +119,24 @@ hook.Add("HUDPaint", "GOLU_HUD", function()
 	local Hit = P:GetEyeTrace(MASK_SHOT)
 	if Hit.Entity == nil then Hit.Entity = game.GetWorld() end
 
-	local CameraPosition = P:EyePos()
-	local CameraRotation = P:EyeAngles()
+	local CameraPosition = MainEyePos()
+	local CameraRotation = MainEyeAngles()
+
+	if __Data.OldCameraRotation1 == nil then
+		__Data.OldCameraRotation1 = CameraRotation
+	else
+		__Data.OldCameraRotation1 = LerpAngle(0.01, __Data.OldCameraRotation1, CameraRotation)
+	end
+	if __Data.OldCameraRotation2 == nil then
+		__Data.OldCameraRotation2 = CameraRotation
+	else
+		__Data.OldCameraRotation2 = LerpAngle(0.085, __Data.OldCameraRotation2, CameraRotation)
+	end
+	if __Data.OldCameraRotation3 == nil then
+		__Data.OldCameraRotation3 = CameraRotation
+	else
+		__Data.OldCameraRotation3 = LerpAngle(0.25, __Data.OldCameraRotation3, CameraRotation)
+	end
 
 	local Show = function(EnumShow)
 		if EnumShow == 0 then return true  end
@@ -133,7 +181,8 @@ hook.Add("HUDPaint", "GOLU_HUD", function()
 			Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo,
 			MaxAltAmmo, SingleAmmo, SingleAltAmmo, Weapon, __Data.LClickTimer,
 			__Data.RClickTimer, __Data.ShakeX, __Data.ShakeY, CameraPosition,
-			CameraRotation)
+			CameraRotation, __Data.OldCameraRotation1, __Data.OldCameraRotation2,
+			__Data.OldCameraRotation3, AmmoName, AltAmmoName, AmmoType, AltAmmoType)
 		end
 	end
 	
