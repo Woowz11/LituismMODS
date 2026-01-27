@@ -34,7 +34,8 @@ CameraPosition, CameraRotation)
 	local FOV = 0
 	local AutoSize = 0
 	
-	local RunFunc = function(F, Def)
+	local RunFunc = function(N)
+		local F = V["Ignore"][N]
 		if F == nil then Logger.Error("Функция пустая в GOLU.Addons.HUD.ProcessSingleUI!") end
 		return F(CurTime(), SW, SH, X, Y, W, H, P,
 		TS, CX, CY, Hit, Health, Armor, Ammo, AltAmmo,
@@ -44,15 +45,15 @@ CameraPosition, CameraRotation)
 		AutoSize, CameraPosition, CameraRotation)
 	end
 	
-	local A = RunFunc(V["Ignore"]["A"])
+	local A = RunFunc("A")
 	
-	TS = RunFunc(V["Ignore"]["TS"])
+	TS = RunFunc("TS")
 	
-	W = RunFunc(V["Ignore"]["W"])
-	H = RunFunc(V["Ignore"]["H"])
+	W = RunFunc("W")
+	H = RunFunc("H")
 
-	X = RunFunc(V["Ignore"]["X"])
-	Y = RunFunc(V["Ignore"]["Y"])
+	X = RunFunc("X")
+	Y = RunFunc("Y")
 	
 	CX = X + W * 0.5
 	CY = Y + H * 0.5
@@ -89,7 +90,7 @@ CameraPosition, CameraRotation)
 		return R
 	end
 	
-	local CreateModel = function(Name, Model__)
+	local CreateModel = function(Model__)
 		local ID = Name .. "_" .. Model__
 		local R = __Cached.Model[ID]
 		if R ~= nil then return R end
@@ -105,30 +106,30 @@ CameraPosition, CameraRotation)
 	local Switch = {
 		[0] = function()
 			local MA = Matrix()
-			local CenterRotation = {RunFunc(V["Ignore"]["CROX"]), RunFunc(V["Ignore"]["CROY"])}
+			local CenterRotation = {RunFunc("CROX"), RunFunc("CROY")}
 			MA:Translate(Vector(CenterRotation[1], CenterRotation[2], 0))
-			MA:Rotate(Angle(0, RunFunc(V["Ignore"]["ROT"]), 0))
+			MA:Rotate(Angle(0, RunFunc("ROT"), 0))
 			MA:Translate(Vector(-CenterRotation[1], -CenterRotation[2], 0))
 			
 			cam.PushModelMatrix(MA)
-				local BackgroundColor = RunFunc(V["Ignore"]["BC"])
+				local BackgroundColor = RunFunc("BC")
 				if BackgroundColor.a > 0 then
-					local Material = RunFunc(V["Ignore"]["MAT"])
+					local Material = RunFunc("MAT")
 					if Material == nil then
-						draw.RoundedBox(RunFunc(V["Ignore"]["RAD"]), X, Y, W, H, BackgroundColor)
+						draw.RoundedBox(RunFunc("RAD"), X, Y, W, H, BackgroundColor)
 					else
 						surface.SetMaterial(CreateMaterial(Material))
 						surface.SetDrawColor(BackgroundColor)
 						surface.DrawTexturedRect(X, Y, W, H)
 					end
 				end
-				local Text = RunFunc(V["Ignore"]["T"])
+				local Text = RunFunc("T")
 				if Text ~= "" then
-					local TextColor = RunFunc(V["Ignore"]["TC"])
+					local TextColor = RunFunc("TC")
 					if TextColor.a > 0 then
-						local Outline = RunFunc(V["Ignore"]["TO"])
+						local Outline = RunFunc("TO")
 						local DrawText = function(X__, Y__)
-							draw.SimpleText(Text, CreateFont(RunFunc(V["Ignore"]["TF"]), TS, RunFunc(V["Ignore"]["TB"]))["Name"], X + X__, Y + Y__, TextColor, RunFunc(V["Ignore"]["TCEX"]), RunFunc(V["Ignore"]["TCEY"]))
+							draw.SimpleText(Text, CreateFont(RunFunc("TF"), TS, RunFunc("TB"))["Name"], X + X__, Y + Y__, TextColor, RunFunc("TCEX"), RunFunc("TCEY"))
 						end
 						if Outline > 0 then
 							if Outline > 2 then
@@ -155,54 +156,60 @@ CameraPosition, CameraRotation)
 			cam.PopModelMatrix()
 		end,
 		[1] = function()
-			local Model = RunFunc(V["Ignore"]["MOD"])
+			local Model = RunFunc("MOD")
 			if Model ~= nil then
-				FOV = RunFunc(V["Ignore"]["FOV"])
+				FOV = RunFunc("FOV")
 				cam.Start3D(CameraPosition, nil, FOV, X, Y, W, H, 1, 1000)
-					M = (IsValid(Model) and Model.GetModel) and CreateModel(Name, Model:GetModel()) or (type(Model) == "string" and CreateModel(Name, Model) or nil)
+					M = (IsValid(Model) and Model.GetModel) and CreateModel(Model:GetModel()) or (type(Model) == "string" and CreateModel(Model) or nil)
 					
-					local ModelColor = RunFunc(V["Ignore"]["MC"])
+					local ModelColor = RunFunc("MC")
 					if IsValid(M) and ModelColor.a > 0 then
 						local RB_Min, RB_Max = M:GetRenderBounds()
 						RenderBounds = RB_Max - RB_Min
 						AutoSize = math.max(RenderBounds.x, RenderBounds.y, RenderBounds.z) / math.tan(math.rad(FOV/2))
 						
-						local Material = RunFunc(V["Ignore"]["MMAT"])
+						local Material = RunFunc("MMAT")
 						if Material ~= nil then
 							M:SetMaterial(Material)
 						else
 							M:SetMaterial("")
 						end
 						
-						local Offset = CameraRotation:Forward() * RunFunc(V["Ignore"]["MPZ"]) +
-						               CameraRotation:Right  () * RunFunc(V["Ignore"]["MPX"]) +
-									   CameraRotation:Up     () * RunFunc(V["Ignore"]["MPY"])
+						local Offset = CameraRotation:Forward() * RunFunc("MPZ") +
+						               CameraRotation:Right  () * RunFunc("MPX") +
+									   CameraRotation:Up     () * RunFunc("MPY")
 						
-						M:SetPos(CameraPosition + CameraRotation:Forward() * RunFunc(V["Ignore"]["D"]) + Offset)
+						M:SetPos(CameraPosition + CameraRotation:Forward() * RunFunc("D") + Offset)
 						
-						local ModelCenter = Vector(RunFunc(V["Ignore"]["MCEZ"]), RunFunc(V["Ignore"]["MCEX"]), RunFunc(V["Ignore"]["MCEY"]))
+						local ModelRotation = Angle(0, 0, 0)
+
+						ModelRotation:RotateAroundAxis(Vector(0, 0, 1)         ,  RunFunc("MRY"))
+						ModelRotation:RotateAroundAxis(CameraRotation:Right()  , -RunFunc("MRX"))
+						ModelRotation:RotateAroundAxis(CameraRotation:Forward(),  RunFunc("MRZ"))
+						
+						local ModelCenter = Vector(RunFunc("MCEZ"), RunFunc("MCEX"), RunFunc("MCEY"))
 						
 						local MA = Matrix()
-						MA:Translate(-ModelCenter)
-						MA:Rotate(Angle(RunFunc(V["Ignore"]["MRZ"]), RunFunc(V["Ignore"]["MRY"]), RunFunc(V["Ignore"]["MRX"])))
-						MA:Scale(Vector(RunFunc(V["Ignore"]["MSZ"]), RunFunc(V["Ignore"]["MSX"]), RunFunc(V["Ignore"]["MSY"])))
 						MA:Translate(ModelCenter)
+						MA:Rotate(ModelRotation)
+						MA:Scale(Vector(RunFunc("MSZ"), RunFunc("MSX"), RunFunc("MSY")))
+						MA:Translate(-ModelCenter)
 						M:EnableMatrix("RenderMultiply", MA)
 						
-							local LightColor = RunFunc(V["Ignore"]["L"])
+							local LightColor = RunFunc("L")
 							local CustomLight = LightColor.r > 0 or LightColor.y > 0 or LightColor.b > 0
 						
 							if CustomLight then
 						
 								render.SuppressEngineLighting(true)
 							
-								local AmbientLightColor = RunFunc(V["Ignore"]["LA"])
+								local AmbientLightColor = RunFunc("LA")
 								render.ResetModelLighting(AmbientLightColor.r / 255, AmbientLightColor.g / 255, AmbientLightColor.b / 255)
 							
 								render.SetLocalModelLights({{
 									type  = MATERIAL_LIGHT_DIRECTIONAL,
 									color = Vector(LightColor.r / 255, LightColor.g / 255, LightColor.b / 255),
-									dir   = RunFunc(V["Ignore"]["LD"]),
+									dir   = RunFunc("LD"),
 								}})
 							end
 							
@@ -555,9 +562,9 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 				TryFind("MSX" , "1")
 				TryFind("MSY" , "1")
 				TryFind("MSZ" , "1")
-				TryFind("MRX" , "CameraRotation.r")
+				TryFind("MRX" , "CameraRotation.p")
 				TryFind("MRY" , "CameraRotation.y + 180")
-				TryFind("MRZ" , "-CameraRotation.p")
+				TryFind("MRZ" , "CameraRotation.r")
 				TryFind("MCEX", "0")
 				TryFind("MCEY", "0")
 				TryFind("MCEZ", "0")

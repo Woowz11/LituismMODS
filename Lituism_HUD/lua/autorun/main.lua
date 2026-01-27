@@ -85,6 +85,7 @@ hook.Add("HUDPaint", "GOLU_HUD", function()
 	local W, H = ScrW(), ScrH()
 	
 	local Hit = P:GetEyeTrace(MASK_SHOT)
+	if Hit.Entity == nil then Hit.Entity = game.GetWorld() end
 
 	local CameraPosition = P:EyePos()
 	local CameraRotation = P:EyeAngles()
