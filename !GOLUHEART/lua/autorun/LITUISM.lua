@@ -343,12 +343,14 @@ GOLU.UI.Enum = function(Info, Datas, Name)
 	return Container
 end
 -- Создаёт элемент с поддержкой иерархии элементов (Не сохраняет "Ignore")
-GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
+GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction, DestroyRejectFunction)
 	local Hierarchy = vgui.Create("DPanel")
 	
 	local ConVarName = GOLU.Constant.ConVarPrefix .. ConVar
 	
-	Hierarchy.EditFunction = EditFunction
+	Hierarchy.EditFunction = EditFunction or function() end
+	
+	Hierarchy.DestroyRejectFunction = DestroyRejectFunction or function() return false end
 	
 	Hierarchy.Elements = {}
 	
@@ -393,7 +395,7 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 	RemoveAllButton:SetWide(50)
 	RemoveAllButton.Paint = function(Self, W, H) GOLU.Render.ColorButton(Self, W, H, Color(200, 50, 50, 255)) end
 	RemoveAllButton:SetTextColor(GOLU.Other.BestTextColor(Color(200, 50, 50, 255)))
-	RemoveAllButton.DoClick = function() if(next(Hierarchy.Elements) == nil)then return end Derma_Query("Вы действительно хотите всё очистить?","Предупреждение","Да",function() Hierarchy:Clear() end, "Нет", function() end)end
+	RemoveAllButton.DoClick = function() if(next(Hierarchy.Elements) == nil or Hierarchy.DestroyRejectFunction())then return end Derma_Query("Вы действительно хотите всё очистить?","Предупреждение","Да",function() Hierarchy:Clear() end, "Нет", function() end)end
 	RemoveAllButton:SetTooltip("Удаляет все элементы из иерархии")
 	
 	local AddButton = vgui.Create("DButton", ButtonPanel)
@@ -408,6 +410,8 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 	function Hierarchy:Refresh()
 		Scroll:Clear()
 		for i, Element in ipairs(Hierarchy.Elements) do
+			if type(Element["Name"]) ~= "string" then Element["Name"] = "ERROR" end
+		
 			local Line = vgui.Create("DPanel", Scroll)
 			Line:SetSize(Scroll:GetWide(), 30)
 			Line:Dock(TOP)
@@ -506,14 +510,20 @@ GOLU.UI.Hierarchy = function(Name, ConVar, EditFunction)
 	
 	function Hierarchy:AddElement(Element)
 		Hierarchy:AddElementI(Element, #Hierarchy.Elements)
+		
+		Scroll:GetVBar():SetScroll(Scroll:GetVBar().CanvasSize)
 	end
 	
 	function Hierarchy:RemoveElement(Index)
+		if Hierarchy.DestroyRejectFunction() then return end
+	
 		table.remove(Hierarchy.Elements, Index)
 		Hierarchy:Refresh()
 	end
 	
 	function Hierarchy:Clear()
+		if Hierarchy.DestroyRejectFunction() then return end
+	
 		Hierarchy.Elements = {}
 		Hierarchy:Refresh()
 	end
