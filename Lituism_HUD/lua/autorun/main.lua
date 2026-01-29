@@ -30,115 +30,21 @@ local __Data = {
 hook.Add("HUDPaint", "GOLU_HUD", function()
 	if GOLU.Addons.HUD == nil then return end
 
-	local P = LocalPlayer()
-	if not IsValid(P) then return end
+	local GlobalCode = GOLU.Addons.HUD.GlobalCode
 	
-	local Health = math.max(P:Health(), 0)
-	local Armor  = P:Armor()
-	
-	__Data.LClickTimer = __Data.LClickTimer_Pressed and 0 or __Data.LClickTimer + 1
-	__Data.RClickTimer = __Data.RClickTimer_Pressed and 0 or __Data.RClickTimer + 1
-	
-	local Ammo         = 0
-	local AltAmmo      = 0
-	local TotalAmmo    = 0
-	local TotalAltAmmo = 0
-	local MaxAmmo      = 0
-	local MaxAltAmmo   = 0
-	
-	local SingleAmmo = false
-	local SingleAltAmmo = false
-	
-	local AmmoName = ""
-	local AltAmmoName = ""
-	
-	local AmmoType = 0
-	local AltAmmoType = 0
-	
-	local Velocity = P:GetVelocity()
+	if(not GlobalCode[1] or GlobalCode[2] == nil)then return end
 
-	__Data.ShakeX = __Data.ShakeX or 0
-	__Data.ShakeY = __Data.ShakeY or 0
-
-	local LocalVelocity = P:WorldToLocal(P:GetPos() + Velocity) - P:WorldToLocal(P:GetPos())
-
-	__Data.ShakeX = __Data.ShakeX + ((LocalVelocity.y / 400) - __Data.ShakeX) * 0.1
-	__Data.ShakeY = __Data.ShakeY + ((LocalVelocity.x / 400) - __Data.ShakeY) * 0.1
-
-	local Length__ = math.sqrt(__Data.ShakeX^2 + __Data.ShakeY^2)
-	if Length__ > 1 then
-		local Scale = 1 / Length__
-		__Data.ShakeX = __Data.ShakeX * Scale
-		__Data.ShakeY = __Data.ShakeY * Scale
-	end
+	local D = GlobalCode[2](__Data)
 	
-	local Weapon = P:GetActiveWeapon()
-
-	if IsValid(Weapon) then
-		local DetectAmmoType = function(AName)
-			if AName == "" then return 0 end
-		
-			AName = AName:lower()
-			
-			if(string.find(AName, "shot"))then return 1 end
-			if(string.find(AName, "pistol") or string.find(AName, "9") or (string.find(AName, "smg") and not string.find(AName, "grenade")))then return 2 end
-			if(string.find(AName, "rocket") or string.find(AName, "rpg"))then return 3 end
-			if(string.find(AName, "rifle") or string.find(AName, "sniper") or string.find(AName, "12"))then return 4 end
-			if(string.find(AName, "magnum") or string.find(AName, "357"))then return 5 end
-			if(string.find(AName, "ar2") and not string.find(AName, "alt"))then return 6 end
-			
-			return 0
-		end
+	if D == nil then return end
 	
-		if Weapon.Clip1 then
-			Ammo = Weapon:Clip1()
-			MaxAmmo = Weapon:GetMaxClip1()
-			TotalAmmo = P:GetAmmoCount(Weapon:GetPrimaryAmmoType())
-			
-			AmmoName = game.GetAmmoName(Weapon:GetPrimaryAmmoType()) or ""
-			
-			AmmoType = DetectAmmoType(AmmoName)
-		end
-		if Weapon.Clip2 then
-			AltAmmo = Weapon:Clip2()
-			MaxAltAmmo = Weapon:GetMaxClip2()
-			TotalAltAmmo = P:GetAmmoCount(Weapon:GetSecondaryAmmoType())
-			
-			AltAmmoName = game.GetAmmoName(Weapon:GetSecondaryAmmoType()) or ""
-			
-			AltAmmoType = DetectAmmoType(AltAmmoName)
-		end
-		
-		local Class = Weapon:GetClass()
-		SingleAmmo    = Class == "weapon_rpg" or Class == "weapon_frag" or Class == "weapon_slam"
-		SingleAltAmmo = Class == "weapon_ar2" or Class == "weapon_smg1"
-	end
-
-	local W, H = ScrW(), ScrH()
-	
-	local Hit = P:GetEyeTrace(MASK_SHOT)
-	if Hit.Entity == nil then Hit.Entity = game.GetWorld() end
-
-	local CameraPosition = MainEyePos()
-	local CameraRotation = MainEyeAngles()
-
-	if __Data.OldCameraRotation1 == nil then
-		__Data.OldCameraRotation1 = CameraRotation
-	else
-		__Data.OldCameraRotation1 = LerpAngle(0.01, __Data.OldCameraRotation1, CameraRotation)
-	end
-	if __Data.OldCameraRotation2 == nil then
-		__Data.OldCameraRotation2 = CameraRotation
-	else
-		__Data.OldCameraRotation2 = LerpAngle(0.085, __Data.OldCameraRotation2, CameraRotation)
-	end
-	if __Data.OldCameraRotation3 == nil then
-		__Data.OldCameraRotation3 = CameraRotation
-	else
-		__Data.OldCameraRotation3 = LerpAngle(0.25, __Data.OldCameraRotation3, CameraRotation)
-	end
+	if type(D) ~= "table"then GlobalCode[3] = "Возвращается не таблица!" return end
 
 	local Show = function(EnumShow)
+		local P = LocalPlayer()
+		if not IsValid(P) then return false end
+		local Weapon = P:GetActiveWeapon()
+	
 		if EnumShow == 0 then return true  end
 		if EnumShow == 1 then return false end
 		if EnumShow == 2 then
@@ -175,14 +81,9 @@ hook.Add("HUDPaint", "GOLU_HUD", function()
 		end
 	end
 
-	local Render = function(Array, ConVar, HUD)
+	local Render = function(Array, ConVar)
 		if GOLU.Game.CCV_N(ConVar) > 1 and Array ~= nil and Show(GOLU.Game.CCV_N(ConVar .. "_show")) then
-			GOLU.Addons.HUD.ProcessUI(Array, P, W, H, Hit, Health,
-			Armor, Ammo, AltAmmo, TotalAmmo, TotalAltAmmo, MaxAmmo,
-			MaxAltAmmo, SingleAmmo, SingleAltAmmo, Weapon, __Data.LClickTimer,
-			__Data.RClickTimer, __Data.ShakeX, __Data.ShakeY, CameraPosition,
-			CameraRotation, __Data.OldCameraRotation1, __Data.OldCameraRotation2,
-			__Data.OldCameraRotation3, AmmoName, AltAmmoName, AmmoType, AltAmmoType)
+			GOLU.Addons.HUD.ProcessUI(Array, D)
 		end
 	end
 	

@@ -50,10 +50,11 @@ GOLU.Other.StringToColor = function(S)
 	return Color(bit.rshift(bit.band(Seed, 0xFF0000), 16), bit.rshift(bit.band(Seed, 0x00FF00), 8), bit.band(Seed, 0x0000FF), 255)
 end
 -- Создаёт функцию/формулу по строке, к примеру ("(V - 32) * 0.5", { "V" }), return [Скомпилировалась функция?, Функция, Ошибка]
-GOLU.Other.StringFormula = function(Name, Expression, ErrorValue, AcceptValues)
-	local CreateCode = function(Expression__) return "return function(" .. table.concat(AcceptValues, ", ") .. ") return " .. Expression__ .. " end" end
+GOLU.Other.StringFormula = function(Name, Expression, ErrorValue, AcceptValues, HasReturn)
+	if HasReturn == nil then HasReturn = true end
+	local CreateCode = function(Expression__) return "return function(" .. table.concat(AcceptValues, ", ") .. ") " .. (HasReturn and "return " or "") .. Expression__ .. " end" end
 	local F = CompileString(CreateCode(Expression or ErrorValue), Name, false)
-	if type(F) == "string" then return { false, CompileString(CreateCode(ErrorValue), Name .. "_ErrorReturn", false)(), F } end
+	if type(F) == "string" then return { false, ErrorValue ~= nil and CompileString(CreateCode(ErrorValue) or nil, Name .. "_ErrorReturn", false)(), F } end
 	return { true, F() }
 end
 -- Выбирает лучший цвет для текста, учитывая цвет фона
