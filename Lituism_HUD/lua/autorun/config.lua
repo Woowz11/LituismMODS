@@ -422,6 +422,65 @@ local __Components = {
 	--[[ Развёртка V1 ]] ["V1"  ] = {"1"}
 }
 
+local __G = {}
+local ApplyGlobalReplacements = function(Code)
+	return GOLU.String.Replacements(Code, __G)
+end
+
+GOLU.Addons.HUD.LuaTextEntry = function(Multiline)
+	if Multiline == nil then Multiline = false end
+
+	local P = vgui.Create("DPanel")
+	P.Paint = nil
+
+	local TE = vgui.Create("DTextEntry", P)
+	TE:SetUpdateOnType(true)
+	
+	if Multiline then
+		TE:SetMultiline(true)
+		TE:SetEnterAllowed(true)
+		TE:SetVerticalScrollbarEnabled(true)
+	end
+	
+	local BW = 20 local BH = 23
+	local B = vgui.Create("DButton", P)
+	B:SetSize(BW, BH)
+	B:SetText("F")
+	B:SetTooltip("Показывает, как будет выглядить полный код с заменами")
+	B:SetZPos(TE:GetZPos() + 1)
+	
+	P.PerformLayout = function(Self, W, H)
+		TE:SetSize(W, H)
+		B:SetPos(W - BW - (Multiline and 24 or 0), H - BH)
+	end
+	
+	B.DoClick = function()
+		local Frame = vgui.Create("DFrame")
+		Frame:SetSize(500, 500)
+		Frame:SetTitle("Полный код")
+		Frame:SetSizable(true)
+		Frame:Center()
+		Frame:MakePopup()
+		
+		local Text = ApplyGlobalReplacements(TE:GetText())
+		
+		local TE__ = vgui.Create("DTextEntry", Frame)
+		TE__:Dock(FILL)
+		TE__:SetMultiline(true)
+		TE__:SetText(Text)
+		TE__:SetVerticalScrollbarEnabled(true)
+		TE__:SetTooltip("Просмотр полного кода с учётом замен, можно только копировать!")
+		
+		TE__.OnTextChanged = function(Self) if Self:GetText() ~= Text then Self:SetText(Text) end end
+		TE__.AllowInput = function(Self, char) return false end
+	end
+	
+	P.TextEntry = TE
+	P.Button = B
+	
+	return P
+end
+
 local __CurrentError = {
 	hud_health_render     = "",
 	hud_armor_render      = "",
@@ -448,9 +507,6 @@ local UpdateHUDHierarchy = function(ConVar, New)
 		"AmmoType", "AltAmmoType"
 	}
 	
-	local G = {}
-	for K, V in pairs(GOLU.Addons.HUD.GlobalReplacements) do G[V.Name] = V.Value end
-	
 	local Process = function(Array)
 		local Error = ""
 	
@@ -466,7 +522,7 @@ local UpdateHUDHierarchy = function(ConVar, New)
 			local Formula = function(Data, DataValue)
 				local ErrorValue = DataValue[2] or DataValue[1]
 				local Value = V[Data] or DataValue[1]
-				F = GOLU.Other.StringFormula(Name .. Data, GOLU.String.Replacements(Value, G), ErrorValue, AcceptValues)
+				F = GOLU.Other.StringFormula(Name .. Data, ApplyGlobalReplacements(Value), ErrorValue, AcceptValues)
 				if(not F[1])then Error = F[3] end
 				V["Ignore"][Data] = F[2]
 			end
@@ -498,6 +554,8 @@ local UpdateGlobalReplacements = function(New)
 	
 	GOLU.Addons.HUD.GlobalReplacements = T
 	
+	for K, V in pairs(GOLU.Addons.HUD.GlobalReplacements) do __G[V.Name] = V.Value end
+	
 	UpdateHUDHierarchy("hud_health_render"    , nil)
 	UpdateHUDHierarchy("hud_armor_render"     , nil)
 	UpdateHUDHierarchy("hud_ammo_render"      , nil)
@@ -517,6 +575,18 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 			["Шестерёнки"] = Config_Gears,
 			["Череп"     ] = Config_Skull
 		}))
+		
+		local GlobalCode = GOLU.Addons.HUD.LuaTextEntry(true)
+		GlobalCode:SetTall(100)
+		GlobalCode.TextEntry:SetText("--[[Тут будет скрипт глобальный lua...]]")
+		
+		Panel:AddItem(GlobalCode)
+		
+		local ElementCode = GOLU.Addons.HUD.LuaTextEntry(true)
+		ElementCode:SetTall(100)
+		ElementCode.TextEntry:SetText("return function(Element) end")
+		
+		Panel:AddItem(ElementCode)
 		
 		local EditorFrames = {}
 		
@@ -539,7 +609,7 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 				end
 				
 				if Element["Value"] == nil then
-					Element["Value"] = 1
+					Element["Value"] = "(--[[ Простой текст который будет заменяться, без разницы какой, хоть код Lua, хоть просто текст я же сказал!!!!, будет писаться так <" .. Element["Name"] .. ">, тут тоже можно использовать глобальные замены, но рекурсия 10 ]])"
 				end
 				
 				Upd()
@@ -547,22 +617,26 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 				local EditorFrame = vgui.Create("DFrame")
 				EditorFrames[ConVar][i] = EditorFrame
 				EditorFrame:SetSizable(true)
-				EditorFrame:SetSize(1000, 60)
+				EditorFrame:SetSize(1000, 500)
 				EditorFrame:Center()
 				EditorFrame:SetTitle("Редактирование: \"" .. Element.Name .. "\"")
 				EditorFrame:MakePopup()
 				
-				local Value__ = vgui.Create("DTextEntry", EditorFrame)
+				local Value__ = GOLU.Addons.HUD.LuaTextEntry()
 				Value__:Dock(FILL)
-				Value__:SetUpdateOnType(true)
-				Value__:SetText(Element["Value"])
-				Value__:SetTooltip("Назначение замены (Пример: значение \"Test\", то в редакторе будет заменять \"<Test>\" на указанное)")
+				Value__.TextEntry:SetMultiline(true)
+				Value__.TextEntry:SetEnterAllowed(true)
+				Value__.TextEntry:SetVerticalScrollbarEnabled(true)
+				Value__.TextEntry:SetText(Element["Value"])
+				Value__:SetTooltip("Назначение замены")
 				
-				Value__.OnValueChange = function(Self, New)
+				Value__.TextEntry.OnValueChange = function(Self, New)
 					Element["Value"] = New
 
 					Upd()
 				end
+				
+				EditorFrame:Add(Value__)
 				
 				EditorFrame.OnClose = function() EditorFrames[ConVar][i] = nil end
 			end, function() return next(EditorFrames[ConVar]) ~= nil end)
@@ -644,9 +718,19 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 					
 					local Type = Element["Type"]
 					
-					local Info = vgui.Create("DLabel", P)
+					local Info = vgui.Create("DCollapsibleCategory", P)
+					Info:SetLabel("Значения")
 					Info:Dock(TOP)
-					Info:SetText(
+					Info:DockMargin(0, 0, 0, 5)
+					Info:SetExpanded(false)
+					
+					local InfoContent = vgui.Create("DPanel", Info)
+					InfoContent:Dock(FILL)
+					InfoContent.Paint = function(Self, W, H) end
+					
+					local InfoText = vgui.Create("DLabel", InfoContent)
+					InfoText:Dock(TOP)
+					InfoText:SetText(
 [[T - Время
 P - Игрок
 SW - Ширина экрана, SH - Высота экрана
@@ -668,12 +752,12 @@ ShakeX - Иллюзия тряски при движении по X, ShakeY - И
 M - Текущая модель в рендере
 RenderBounds - Визуальный размер модели (Vector)]]
 )
-					Info:SetFont("DermaDefault")
-					Info:SizeToContents()
+					InfoText:SetFont("DermaDefault")
+					InfoText:SizeToContents()
 					
-					Info = vgui.Create("DLabel", P)
-					Info:Dock(TOP)
-					Info:SetText(
+					InfoText = vgui.Create("DLabel", InfoContent)
+					InfoText:Dock(TOP)
+					InfoText:SetText(
 [[
 FOV - Текущий FOV
 AutoSize - Авто-расчёт размера модели (~ math.max(RenderBounds.x, RenderBounds.y, RenderBounds.z) / math.tan(math.rad(FOV/2)))
@@ -682,8 +766,10 @@ CameraRotationSlowSmooth - Медленный плавный поворот ка
 AmmoName - Название патронов, AltAmmoName - Название альтернативных патронов
 AmmoType - Тип патронов, AltAmmoType - Тип альтернативных патронов (0: неизвестные, 1: дробь, 2: пистолет, 3: рокета, 4: винтовка, 5: магнум, 6: AR2)]]
 )
-					Info:SetFont("DermaDefault")
-					Info:SizeToContents()
+					InfoText:SetFont("DermaDefault")
+					InfoText:SizeToContents()
+					
+					Info:SetContents(InfoContent)
 					
 					local Errors = vgui.Create("DLabel", P)
 					Errors:Dock(TOP)
@@ -692,47 +778,50 @@ AmmoType - Тип патронов, AltAmmoType - Тип альтернатив�
 					Errors.Think = function(Self) Self:SetText(__CurrentError[ConVar]) end
 					
 					local TE1 = function(Data, Tooltip)
-						local T = vgui.Create("DTextEntry", P)
+						local T = GOLU.Addons.HUD.LuaTextEntry()
 						T:Dock(TOP)
-						T:SetUpdateOnType(true)
-						T:SetText(Element[Data])
+						T.TextEntry:SetText(Element[Data])
 						T:SetTooltip(Tooltip)
 						
-						T.OnValueChange = function(Self, New)
+						T.TextEntry.OnValueChange = function(Self, New)
 							Element[Data] = New
 
 							Upd()
 						end
+						
+						P:Add(T)
 					end
 					
 					local TE2 = function(Data1, Tooltip1, Data2, Tooltip2)
 						local Container = vgui.Create("DPanel", P)
 						Container:Dock(TOP)
 						
-						local T1 = vgui.Create("DTextEntry", Container)
+						local T1 = GOLU.Addons.HUD.LuaTextEntry()
 						T1:Dock(LEFT)
 						T1:SetWide(GW / 2)
-						T1:SetUpdateOnType(true)
-						T1:SetText(Element[Data1])
+						T1.TextEntry:SetText(Element[Data1])
 						T1:SetTooltip(Tooltip1)
 						
-						T1.OnValueChange = function(Self, New)
+						T1.TextEntry.OnValueChange = function(Self, New)
 							Element[Data1] = New
 							
 							Upd()
 						end
 						
-						local T2 = vgui.Create("DTextEntry", Container)
+						Container:Add(T1)
+						
+						local T2 = GOLU.Addons.HUD.LuaTextEntry()
 						T2:Dock(FILL)
-						T2:SetUpdateOnType(true)
-						T2:SetText(Element[Data2])
+						T2.TextEntry:SetText(Element[Data2])
 						T2:SetTooltip(Tooltip2)
 						
-						T2.OnValueChange = function(Self, New)
+						T2.TextEntry.OnValueChange = function(Self, New)
 							Element[Data2] = New
 
 							Upd()
 						end
+						
+						Container:Add(T2)
 						
 						Container.PerformLayout = function(Self, W, H)
 							T1:SetWide(math.floor(W / 2))
@@ -743,43 +832,46 @@ AmmoType - Тип патронов, AltAmmoType - Тип альтернатив�
 						local Container = vgui.Create("DPanel", P)
 						Container:Dock(TOP)
 						
-						local T1 = vgui.Create("DTextEntry", Container)
+						local T1 = GOLU.Addons.HUD.LuaTextEntry()
 						T1:Dock(LEFT)
 						T1:SetWide(GW / 3)
-						T1:SetUpdateOnType(true)
-						T1:SetText(Element[Data1])
+						T1.TextEntry:SetText(Element[Data1])
 						T1:SetTooltip(Tooltip1)
 						
-						T1.OnValueChange = function(Self, New)
+						T1.TextEntry.OnValueChange = function(Self, New)
 							Element[Data1] = New
 							
 							Upd()
 						end
 						
-						local T2 = vgui.Create("DTextEntry", Container)
+						Container:Add(T1)
+						
+						local T2 = GOLU.Addons.HUD.LuaTextEntry()
 						T2:Dock(LEFT)
 						T2:SetWide(GW / 3)
-						T2:SetUpdateOnType(true)
-						T2:SetText(Element[Data2])
+						T2.TextEntry:SetText(Element[Data2])
 						T2:SetTooltip(Tooltip2)
 						
-						T2.OnValueChange = function(Self, New)
+						T2.TextEntry.OnValueChange = function(Self, New)
 							Element[Data2] = New
 
 							Upd()
 						end
 						
-						local T3 = vgui.Create("DTextEntry", Container)
+						Container:Add(T2)
+						
+						local T3 = GOLU.Addons.HUD.LuaTextEntry()
 						T3:Dock(FILL)
-						T3:SetUpdateOnType(true)
-						T3:SetText(Element[Data3])
+						T3.TextEntry:SetText(Element[Data3])
 						T3:SetTooltip(Tooltip3)
 						
-						T3.OnValueChange = function(Self, New)
+						T3.TextEntry.OnValueChange = function(Self, New)
 							Element[Data3] = New
 
 							Upd()
 						end
+						
+						Container:Add(T3)
 						
 						Container.PerformLayout = function(Self, W, H)
 							T1:SetWide(math.floor(W / 3))
@@ -845,18 +937,27 @@ AmmoType - Тип патронов, AltAmmoType - Тип альтернатив�
 		}
 		
 		local Enum2 = {
-			["1: Всегда" ] = "0",
-			["2: Никогда"] = "1",
-			["3: Есть Clip1 в руках"] = "2",
-			["4: Есть Clip2 в руках"] = "3",
-			["5: Здоровье > 0"] = "4",
-			["6: Не в транспорте"] = "5"
+			["1: Всегда"                             ] = "0",
+			["2: Никогда"                            ] = "1",
+			["3: Есть патроны в руках (+ 5,6)"               ] = "2",
+			["4: Есть альтернативные патроны в руках (+ 4,5,6)"] = "3",
+			["5: Здоровье > 0 (+ 6)"                       ] = "4",
+			["6: Не в транспорте"                    ] = "5"
 		}
 		
 		local RenderPack = function(Name, ConVar)
-			Panel:AddItem(GOLU.UI.Enum("Как рендерить \"" .. Name .. "\"", Enum1, "hud_" .. ConVar))
+			local Category = vgui.Create("DCollapsibleCategory")
+			Category:SetLabel("Рендер \"" .. Name .. "\"")
+			Category:SetExpanded(false)
+			Category:Dock(TOP)
+			Category:DockMargin(0, 0, 0, 5)
+			
+			local CategoryContent = vgui.Create("DListLayout", Category)
+			CategoryContent:Dock(FILL)
 		
-			Panel:AddItem(GOLU.UI.Enum("Условие \"" .. Name .. "\"", Enum2, "hud_" .. ConVar .. "_show"))
+			CategoryContent:Add(GOLU.UI.Enum("Как рендерить \"" .. Name .. "\"", Enum1, "hud_" .. ConVar))
+		
+			CategoryContent:Add(GOLU.UI.Enum("Условие \"" .. Name .. "\"", Enum2, "hud_" .. ConVar .. "_show"))
 			
 			local SL = vgui.Create("DNumSlider")
 			SL:SetText("Очередь рендера \"" .. Name .. "\"")
@@ -869,9 +970,13 @@ AmmoType - Тип патронов, AltAmmoType - Тип альтернатив�
 				GOLU.Game.CCV("hud_" .. ConVar .. "_order"):SetInt(New)
 			end
 			
-			Panel:AddItem(SL)
+			CategoryContent:Add(SL)
 
-			Panel:AddItem(Hierarchy("Рендер \"" .. Name .. "\"", "hud_" .. ConVar .. "_render"))
+			CategoryContent:Add(Hierarchy("Рендер \"" .. Name .. "\"", "hud_" .. ConVar .. "_render"))
+			
+			Category:SetContents(CategoryContent)
+			
+			Panel:AddItem(Category)
 		end
 		
 		RenderPack("Здоровье"              , "health"    )
