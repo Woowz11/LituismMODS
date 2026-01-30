@@ -1,0 +1,11 @@
+"UnlitGeneric"{
+	"$basetexture" "golu/light/Ventilation"
+	
+	"Proxies"{
+		"AnimatedTexture"{
+			"animatedtexturevar" "$basetexture"
+			"animatedtextureframenumvar" "$frame"
+			"animatedtextureframerate" 30
+		}
+	}
+}
