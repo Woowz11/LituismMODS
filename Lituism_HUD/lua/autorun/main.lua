@@ -92,7 +92,8 @@ hook.Add("HUDPaint", "GOLU_HUD", function()
 		{GOLU.Addons.HUD.Armor     , "hud_armor"     },
 		{GOLU.Addons.HUD.Ammo      , "hud_ammo"      },
 		{GOLU.Addons.HUD.SecondAmmo, "hud_secondammo"},
-		{GOLU.Addons.HUD.Crosshair , "hud_crosshair" }
+		{GOLU.Addons.HUD.Crosshair , "hud_crosshair" },
+		{GOLU.Addons.HUD.Other     , "hud_other"     }
 	}
 	
 	table.sort(Order, function(A, B) return (GOLU.Game.CCV_N(A[2] .. "_order") or 0) < (GOLU.Game.CCV_N(B[2] .. "_order") or 0) end)

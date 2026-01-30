@@ -23,6 +23,7 @@ GOLU.Constant.OptionsLabel = "L1TU1SM"
 GOLU.Constant.ConVarPrefix = "golu_"
 GOLU.Constant.ConfigPrefix = "[SYS] "
 GOLU.Constant.DefaultConfig = "!Обычный"
+GOLU.Constant.JSONExtension = "json"
 
 
 GOLU.Addons = GOLU.Addons or {}
@@ -101,9 +102,13 @@ GOLU.String = GOLU.String or {}
 -- Убирает ".00" в конце строки (для числовых строк)
 GOLU.String.FixNumberString = function(S) if(S:match("^%-?%d+%.00$"))then return S:gsub("%.00$", "") end return S end
 -- Конвертирует массив в JSON
-GOLU.String.ToJSON = function(Obj, Fancy) return util.TableToJSON(Obj, Fancy or false) end
+GOLU.String.ToJSON = function(Obj, Fancy, ChangeQuotes) if ChangeQuotes == nil then ChangeQuotes = true end local R = util.TableToJSON(Obj, Fancy or false) return ChangeQuotes and R:gsub("   ", "⇥"):gsub("\"", "”"):gsub("\\", "⧵") or R end
 -- Конвертирует JSON в массив
-GOLU.String.FromJSON = function(JSON) return util.JSONToTable(JSON:gsub("'", '"')) end
+GOLU.String.FromJSON = function(JSON, ChangeQuotes) if ChangeQuotes == nil then ChangeQuotes = true end return util.JSONToTable(ChangeQuotes and JSON:gsub("⇥", "   "):gsub("”", "\""):gsub("⧵", "\\") or JSON) end
+-- Превращает в Base64
+GOLU.String.ToBase64 = function(S) return util.Base64Encode(S) end
+-- Получает из Base64
+GOLU.String.FromBase64 = function(S) return util.Base64Decode(S) end
 -- Переводит русский текст в русский английскими буквами
 GOLU.String.Transliterate_Map = {["а"]="a",["б"]="b",["в"]="v",["г"]="g",["д"]="d",["е"]="e",["ё"]="yo",["ж"]="zh",["з"]="z",["и"]="i",["й"]="y",["к"]="k",["л"]="l",["м"]="m",["н"]="n",["о"]="o",["п"]="p",["р"]="r",["с"]="s",["т"]="t",["у"]="u",["ф"]="f",["х"]="h",["ц"]="ts",["ч"]="ch",["ш"]="sh",["щ"]="sch",["ъ"]="",["ы"]="y",["ь"]="",["э"]="e",["ю"]="yu",["я"]="ya"}
 GOLU.String.Transliterate = function(S)
@@ -140,7 +145,7 @@ GOLU.String.Replacements = function(S, Values)
 	for _ = 1, MaxDepth do
 		local Changed = false
 		
-		R = string.gsub(R, "<(.-)>", function(K)
+		R = string.gsub(R, "<([%w_]+)>", function(K)
 			local V = Values[K]
 			if V ~= nil then
 				Changed = true
@@ -159,12 +164,14 @@ end
 GOLU.File = GOLU.File or {}
 -- Сохранение объекта
 GOLU.File.Save = function(Name, Obj)
-	file.Write("golu/" .. Name .. ".json", GOLU.String.ToJSON(Obj, true))
+	file.Write("golu/" .. Name .. "." .. GOLU.Constant.JSONExtension, GOLU.String.ToJSON(Obj, true, false))
 end
 -- Загрузка объекта + что возвращать если не найдено
 GOLU.File.Load = function(Name, Default)
-	if file.Exists("golu/" .. Name .. ".json", "DATA") then
-		return GOLU.String.FromJSON(file.Read("golu/" .. Name .. ".json", "DATA")) or Default
+	if Default == nil then Default = {} end
+
+	if file.Exists("golu/" .. Name .. "." .. GOLU.Constant.JSONExtension, "DATA") then
+		return GOLU.String.FromJSON(file.Read("golu/" .. Name .. "." .. GOLU.Constant.JSONExtension, "DATA"), false) or Default
 	else
 		return Default
 	end
@@ -230,7 +237,7 @@ GOLU.UI.Config = function(Category, Configs)
 		if not Name or Name == "" then return end
 		if Name:sub(1, #GOLU.Constant.ConfigPrefix) == GOLU.Constant.ConfigPrefix then return end
 		Derma_Query("Вы действительно хотите удалить конфиг \"" .. Combo:GetSelected() .. "\"?","Предупреждение","Да",function()
-			local Path = FullFolder .. "/" .. LoadedConfigs[Name]["FileName"] .. ".json"
+			local Path = FullFolder .. "/" .. LoadedConfigs[Name]["FileName"] .. "." .. GOLU.Constant.JSONExtension
 			if file.Exists(Path, "DATA") then
 				file.Delete(Path, "DATA")
 				LoadedConfigs[Name] = nil
@@ -280,7 +287,7 @@ GOLU.UI.Config = function(Category, Configs)
 		if(K ~= "")then LoadedConfigs[GOLU.Constant.ConfigPrefix .. K] = V end
 	end
 	
-	for K, V in ipairs(file.Find(FullFolder .. "/*.json", "DATA")) do
+	for K, V in ipairs(file.Find(FullFolder .. "/*." .. GOLU.Constant.JSONExtension, "DATA")) do
 		local FileName = string.StripExtension(V)
 		local Config = GOLU.File.Load(Folder .. "/" .. string.StripExtension(V))
 		local Name = Config["Name"]
