@@ -1,0 +1,5 @@
+hook.Add("InitPostEntity", "GOLU_Retexture_Effects_Init", function()
+	local P = LocalPlayer()
+    P:ConCommand("mat_reloadmaterial flashlight")
+    P:ConCommand("mat_reloadtexture flashlight" )
+end)
