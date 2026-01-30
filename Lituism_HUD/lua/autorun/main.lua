@@ -103,7 +103,7 @@ hook.Add("HUDPaint", "GOLU_HUD", function()
 	end
 end)
 
-hook.Add("KeyPress", "GOLU_Attack", function(Player, Key)
+hook.Add("KeyPress", "GOLU_HUD_Attack", function(Player, Key)
 	if Key == IN_ATTACK then
 		__Data.LClickTimer_Pressed = true
 	end
@@ -112,7 +112,7 @@ hook.Add("KeyPress", "GOLU_Attack", function(Player, Key)
 	end
 end)
 
-hook.Add("KeyRelease", "GOLU_Attack", function(Player, Key)
+hook.Add("KeyRelease", "GOLU_Hud_Attack_Release", function(Player, Key)
 	if Key == IN_ATTACK then
 		__Data.LClickTimer_Pressed = false
 	end

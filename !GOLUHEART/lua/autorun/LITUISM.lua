@@ -206,6 +206,19 @@ GOLU.Render.RoundedBoxOutline = function(Round, X, Y, W, H, Color__, Thickness, 
 	draw.RoundedBox(Round, X, Y, W, H, OutlineColor)
 	draw.RoundedBox(Round, X + Thickness, Y + Thickness, W - Thickness * 2, H - Thickness * 2, Color__)
 end
+-- Добавляет обводку объекту (вызывается в рендере)
+local __Halos = {}
+GOLU.Render.AddHalo = function(Entity, Color__, BlurX, BlurY, Passes, Additive, IgnoreZ)
+	if Color__ == nil then Color__ = Color(255, 255, 255) end
+	if BlurX == nil then BlurX = 2 end
+	if BlurY == nil then BlurY = 2 end
+	if Passes == nil then Passes = 1 end
+	if Additive == nil then Additive = true end
+	if IgnoreZ == nil then IgnoreZ = false end
+	
+	if not IsValid(Entity) then return end
+	__Halos[Entity] = {Color__, BlurX, BlurY, Passes, Additive, IgnoreZ}
+end
 
 
 GOLU.UI = GOLU.UI or {}
@@ -565,4 +578,11 @@ hook.Add("PopulateToolMenu", "GOLU_Options_Heart", function()
 
 		Panel:Help("HI " .. LocalPlayer():Nick() .. ", WELCOME THERE!")
 	end)
+end)
+
+hook.Add("PreDrawHalos", "GOLU_Halos", function()
+	for K, V in pairs(__Halos) do
+		halo.Add({K}, V[1], V[2], V[3], V[4], V[5], V[6])
+		__Halos[K] = nil
+	end
 end)
