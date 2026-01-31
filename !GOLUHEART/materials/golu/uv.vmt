@@ -1,5 +1,5 @@
 "VertexLitGeneric"{
-	"$basetexture" "golu/uv"
+	"$basetexture" "golu/UV"
 	"$model" "1"
 	"$phong" "1"
 }

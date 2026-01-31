@@ -1,0 +1,9 @@
+"VertexlitGeneric"{
+	"$basetexture" "golu/arc9/sticker/Pavel"
+	"$nocull" 1
+	"$decal" 1
+	"$translucent" 1
+	
+	"$bumpmap"    "golu/arc9/sticker/Normal"
+    "$normalmap"  "1"
+}

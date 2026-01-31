@@ -1,0 +1,9 @@
+"VertexlitGeneric"{
+	"$basetexture" "golu/arc9/sticker/RottenGOLU"
+	"$nocull" 1
+	"$decal" 1
+	"$translucent" 1
+	
+	"$envmap" "env_cubemap"
+	"$envmaptint" "[0 0 1]"
+}
