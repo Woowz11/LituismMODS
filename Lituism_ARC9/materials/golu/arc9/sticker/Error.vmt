@@ -1,0 +1,6 @@
+"VertexlitGeneric"{
+	"$basetexture" "golu/arc9/sticker/Error"
+	"$nocull" 1
+	"$decal" 1
+	"$translucent" 1
+}

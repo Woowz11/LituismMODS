@@ -1,5 +1,5 @@
-"DecalModulate"
-{
+"DecalModulate"{
 	$basetexture "decals\metal\shot3"
-	$decalscale "0.02"
+	$decalscale "0.1"
+	$decalscaleVariation "0.15"
 }

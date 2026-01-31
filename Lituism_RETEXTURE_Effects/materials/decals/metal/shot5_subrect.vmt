@@ -1,9 +1,9 @@
-"Subrect"
-{
+"Subrect"{
 	$Material "decals\metal\shot5"
-	$modelmaterial "decals\metal\shot5"
 	$Pos "0 0"
 	$Size "128 128"
+	$modelmaterial "decals\metal\shot5"
 	$decal "1"
 	$decalscale "0.01"
+	$decalscaleVariation "0.15"
 }
