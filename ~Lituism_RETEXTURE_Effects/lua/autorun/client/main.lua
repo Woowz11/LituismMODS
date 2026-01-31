@@ -1,3 +1,9 @@
+Logger.Info("НАЧАЛО РАЗРУШЕНИЯ ТЕКСТУР ЭФФЕКТОВ И ДЕКАЛЕЙ...")
+
+if GOLU == nil then error("GOLU НЕТУ В СИСТЕМЕ((((((((") end
+
+GOLU.Addons.RetextureEffects = GOLU.Addons.RetextureEffects or {}
+
 hook.Add("InitPostEntity", "GOLU_Retexture_Effects_Init", function()
 	local P = LocalPlayer()
 	-- Обновление текстуры фонарика
