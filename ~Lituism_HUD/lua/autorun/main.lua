@@ -6,6 +6,8 @@ if GOLU == nil then error("GOLU НЕТУ В СИСТЕМЕ((((((((") end
 
 -- Скрытие интерфейса
 hook.Add("HUDShouldDraw", "GOLU_HideHUD", function(N)
+	if not GOLU.Addons.HUD.Started then return true end
+
 	if N == "CHudHealth"        and GOLU.Game.CCV_N("hud_health"    ) > 0 then return false end
 	if N == "CHudBattery"       and GOLU.Game.CCV_N("hud_armor"     ) > 0 then return false end
 	if N == "CHudAmmo"          and GOLU.Game.CCV_N("hud_ammo"      ) > 0 then return false end
@@ -28,7 +30,7 @@ local __Data = {
 }
 
 hook.Add("HUDPaint", "GOLU_HUD", function()
-	if GOLU.Addons.HUD == nil then return end
+	if GOLU.Addons.HUD == nil or not GOLU.Addons.HUD.Started then return end
 
 	local GlobalCode = GOLU.Addons.HUD.GlobalCode
 	

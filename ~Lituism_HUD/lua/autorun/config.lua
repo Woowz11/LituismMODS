@@ -10,6 +10,7 @@ GOLU.Addons.HUD.Ammo               = GOLU.Addons.HUD.Ammo               or {}
 GOLU.Addons.HUD.SecondAmmo         = GOLU.Addons.HUD.SecondAmmo         or {}
 GOLU.Addons.HUD.Crosshair          = GOLU.Addons.HUD.Crosshair          or {}
 GOLU.Addons.HUD.Other              = GOLU.Addons.HUD.Other              or {}
+GOLU.Addons.HUD.Started = false
 
 local __Cached = {
 	Font     = {},
@@ -468,6 +469,7 @@ local Config_Default = {
 	hud_other_render      = "[]"
 }
 GOLU.Game.CreateClientConVars(Config_Default)
+GOLU.Addons.HUD.Started = true
 
 local Config_Vanilla = GOLU.Other.Merge(Config_Default, {
 	hud_global_replacements = "[]",
