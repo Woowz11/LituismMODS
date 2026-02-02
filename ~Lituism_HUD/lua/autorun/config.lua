@@ -69,8 +69,8 @@ GOLU.Addons.HUD.ProcessSingleUI = function(K, Element, D)
 	D = GOLU.Other.Merge(D, ED)
 	
 	local CreateFont = function(Font, Size, Blur)
-		Size = (math.floor(Size * 10) / 10)
-		Blur = (math.floor(Blur * 10) / 10)
+		Size = math.Clamp((math.floor(Size * 10) / 10), 0, 250)
+		Blur = math.Clamp((math.floor(Blur * 10) / 10), 0, 80)
 		local ID = "GOLU_HUD_" .. Font .. "_" .. Size .. "_" .. Blur
 		local R = __Cached.Font[ID]
 		if R ~= nil then return R end
@@ -79,10 +79,10 @@ GOLU.Addons.HUD.ProcessSingleUI = function(K, Element, D)
 		
 		surface.CreateFont(ID, {
 			font = Font,
-			size = math.Clamp(Size, 0, 250),
+			size = Size,
 			weight = 500,
 			antialias = true,
-			blursize = math.Clamp(Blur, 0, 80)
+			blursize = Blur
 		});
 		
 		__Cached.Font[ID] = R
@@ -784,7 +784,7 @@ hook.Add("PopulateToolMenu", "GOLU_Options_HUD", function()
 
 		Panel:AddItem(GOLU.UI.Config("hud", {
 			[""          ] = Config_Default,
-			["Ванилла"   ] = Config_Vanilla,
+			["Отключён"  ] = Config_Vanilla,
 			["Шестерёнки"] = Config_Gears,
 			["Череп"     ] = Config_Skull,
 			["GOLU"      ] = Config_GOLU

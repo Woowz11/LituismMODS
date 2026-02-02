@@ -1,0 +1,22 @@
+"UnlitGeneric"{
+	"$basetexture" "gm_construct/flatsign"
+	"$nocull" 1
+	"$decal" 1
+	"$translucent" 1
+	"$nofog" 1
+
+	"Proxies"{
+		"Sine"{
+			"resultVar" "$color[0]"
+			"sineperiod" 10
+			"sinemin" 1
+			"sinemax" 20
+		}
+		"Sine"{
+			"resultVar" "$color[2]"
+			"sineperiod" 0.1
+			"sinemin" 1
+			"sinemax" 1.5
+		}
+	}
+}

@@ -1,0 +1,33 @@
+"WorldVertexTransition"{
+	"$basetexture" "gm_construct/grass1"
+	"$basetexture2" "gm_construct/grass2"
+
+	"$bumpmap" "gm_construct/grass2_n"
+	
+	"$detail" "gm_construct/grass2_d"
+	"$detailscale" "0.001"
+	"$detailblendfactor" "0.25"
+	
+	"$surfaceprop" "Metal"
+	"$surfaceprop2" "Concrete"
+	
+	"$blendmodulatetexture" "gm_construct/grass_blendmask"
+	"$blendmasktransform" "center 0.5 0.5 scale 0.1 0.1 rotate 0 translate 0 0"
+	
+	"$var1" "0"
+	
+	"Proxies"{
+		"Sine"{
+			"sineperiod" 500
+			"sinemin" 0.5
+			"sinemax" 0.01
+			"resultVar" "$detailscale"
+		}
+		"Sine"{
+			"sineperiod" 500
+			"sinemin" 0.5
+			"sinemax" 0.01
+			"resultVar" "$detailscale"
+		}
+	}
+}

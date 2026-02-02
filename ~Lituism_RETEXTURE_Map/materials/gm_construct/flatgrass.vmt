@@ -1,0 +1,30 @@
+"LightmappedGeneric"{
+	"$basetexture" "gm_construct/grass1"
+	"$basetexturetransform" "center 0.5 0.5 scale 2 2 rotate 30 translate 0 0"
+	
+	"$basetexture2" "gm_construct/grass2"
+	"$bumpmap" "gm_construct/grass_n"
+
+	"$detail" "gm_construct/grass_d"
+	"$detailscale" "0.001"
+	"$detailblendfactor" "1.1"
+	
+	"$surfaceprop" "Metal"
+	
+	"$var1" "0"
+	
+	"Proxies"{
+		"Sine"{
+			"resultVar" "$color[0]"
+			"sineperiod" 1
+			"sinemin" 1
+			"sinemax" 1.25
+		}
+		"Sine"{
+			"sineperiod" 500
+			"sinemin" 0.5
+			"sinemax" 0.0001
+			"resultVar" "$detailscale"
+		}
+	}
+}
