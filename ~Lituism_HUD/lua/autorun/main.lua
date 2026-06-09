@@ -15,7 +15,6 @@ hook.Add("HUDShouldDraw", "GOLU_HideHUD", function(N)
 	if N == "CHudCrosshair"     and GOLU.Game.CCV_N("hud_crosshair" ) > 0 then return false end
 end)
 
-
 -- РИСОВАНИЕ
 local __Data = {
 	LClickTimer = 0,
